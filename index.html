@@ -1,0 +1,563 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>霧隱 ｜ 返山</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#03090c;color:#f1ead8;font:17px "Songti TC","Noto Serif TC","PMingLiU",serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+canvas,#veil,#menu{position:absolute;inset:0}
+#veil{pointer-events:none;background:radial-gradient(ellipse at 52% 46%,transparent 36%,#02060b55 78%,#010305cf 109%);box-shadow:inset 0 0 15vw var(--danger,transparent),inset 0 0 18vw var(--sigil,transparent)}
+#menu{padding:0 8.6vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:linear-gradient(90deg,#02070bed 0%,#03080d87 29%,transparent 65%),linear-gradient(0deg,#010405cc,transparent 23%)}
+.wordmark{display:flex;align-items:flex-end;gap:1.2vw}
+h1{font-family:"Kaiti TC","STKaiti","Songti TC",serif;font-size:clamp(78px,min(11vw,20vh),180px);font-weight:400;letter-spacing:.045em;line-height:1.1;margin:0 -.035em;color:#f1ede0;text-shadow:0 3px 21px #0007;filter:url(#ink)}
+.seal{margin-bottom:1.3vw;writing-mode:vertical-rl;letter-spacing:.19em;font-weight:bold;font-size:clamp(13px,1.25vw,19px);padding:.34em .06em .17em;border:2px solid #ba3626;box-shadow:inset 0 0 0 1px #360b06,0 0 10px #18050088;border-radius:4px;transform:rotate(5deg);background:#ab2d1a;color:#ffdfba}
+p{margin:4.2vh 0 5.8vh;letter-spacing:.16em;line-height:2.14;font-size:clamp(15px,1.25vw,21px);text-shadow:0 2px 5px black;color:#e8e3d8}
+button{position:relative;border:0;background:transparent;color:#fff4dd;font:inherit;letter-spacing:.48em;padding:16px 36px 16px 32px;cursor:pointer;font-size:clamp(18px,1.52vw,25px);isolation:isolate;text-shadow:0 1px 4px #3f0e04}
+button:before{content:"";position:absolute;inset:0 -18% 0 -10%;z-index:-1;background:linear-gradient(92deg,#68160e20,#962417 12%,#ad311d 48%,#68160e05);clip-path:polygon(0 12%,13% 6%,27% 8%,31% 4%,89% 1%,73% 7%,100% 4%,88% 15%,97% 17%,89% 32%,100% 33%,95% 63%,89% 63%,98% 73%,76% 79%,99% 89%,43% 93%,12% 100%,21% 94%,3% 93%,7% 73%,0 65%,3% 41%,1% 28%,10% 24%);filter:url(#ink);transition:.25s}
+button:hover:before,button:focus-visible:before{background-color:#bf3225;transform:scaleX(1.09)}
+button:after{content:"◇";color:#ffce90;font-size:.72em;position:absolute;right:6px;top:33%}
+small,#controls{position:absolute;bottom:5.5vh;letter-spacing:.09em;font-size:clamp(12px,1vw,16px);color:#cccac0;text-shadow:0 1px 6px #000;line-height:2}
+#hud,#hint,#controls,#map{pointer-events:none}
+#hud{position:absolute;top:6%;left:4.3%;white-space:pre;line-height:2.15;text-shadow:0 1px 4px black;letter-spacing:.12em;font-size:16px}
+#hud:first-line{color:#ffdeab;font-size:19px}
+#controls{bottom:4%;right:4.3%}
+#hint{position:absolute;white-space:pre-line;line-height:1.7;bottom:12%;width:100%;text-align:center;letter-spacing:.18em;text-shadow:0 2px 5px #000}
+body{--sheet:min(51vw,83vh,920px)}
+#map{position:fixed;right:9.5%;top:49%;width:var(--sheet);display:block}
+#map svg{display:block;width:100%;overflow:visible;transform-origin:50% 88%;font:8.4px "Kaiti TC","STKaiti","Songti TC",serif;text-anchor:middle;text-rendering:geometricPrecision;transition:transform .42s cubic-bezier(.2,.85,.25,1.04),visibility 0s}
+#map[hidden] svg{visibility:hidden;transform:translateY(115vh) rotate(14deg) rotateX(36deg);transition:transform .28s ease-in,visibility 0s .28s}
+#map .places{fill:#32261b;stroke:#32261b;stroke-width:.64;stroke-linejoin:round;stroke-linecap:round}
+#map .places text,#legend{paint-order:stroke;stroke:#e1c99f;stroke-width:1.75;stroke-linejoin:round;font-family:"PingFang TC","Heiti TC",sans-serif;font-weight:600;letter-spacing:.1px;fill:#211810}
+#map .vermilion{fill:#993925}
+#map .pine{fill:#395147}
+#map .wash{fill:#b59a75}
+#map .light{fill:#f3deac}
+#map .stroke{fill:none}
+#map .line{fill:none;stroke:#e7cc92;stroke-width:.63}
+#map #legend{font-size:7.5px;fill:#382317;font-weight:600}
+#map #you,#map #mark0,#map #mark1,#map #mark2{transform-origin:0 0}
+@media(prefers-reduced-motion:reduce){
+  #map{transform:translateY(-50%)!important}
+  #map svg,#map[hidden] svg{transition:none;transform:none}
+}
+@media(max-height:530px){#menu{justify-content:flex-start;padding-top:6vh}p{margin:2vh 0}small{bottom:2vh}button{padding-top:10px;padding-bottom:10px}}
+#pickup{position:absolute;left:50%;top:23%;text-align:center;pointer-events:none;white-space:nowrap;text-shadow:0 0 6px #1c0c03,0 2px 15px black;color:#fff2c7}
+#pickup b{display:block;font-weight:400;font-size:clamp(21px,2vw,36px);letter-spacing:.34em;background:linear-gradient(90deg,transparent,#1b0d06a3 24%,#1b0d06a3 76%,transparent);padding:.25em 2em}
+#pickup b:before,#pickup b:after{content:"✦";color:#ffcd74;font-size:.63em;padding:0 1em;vertical-align:middle}
+#origin{font-size:15px;letter-spacing:.3em;color:#ffd58c}
+#pack,#notice{position:absolute;pointer-events:none;text-shadow:0 1px 4px #000}
+#pack{bottom:4.5%;left:4.3%;font-size:14px;letter-spacing:.07em}
+#pack:not([hidden]){display:flex;gap:1.35em}
+#pack div{position:relative;display:flex;gap:.48em;align-items:center}
+#pack svg{width:24px;height:30px;stroke:currentColor;fill:none;stroke-width:1.45;filter:drop-shadow(0 1px 2px black)}
+#pack b{font-weight:400;font-size:12px;border:1px solid #c9bfaa8c;padding:1px 4px;color:#fff3d7}
+#pack span{color:white}
+#pack em{position:absolute;bottom:102%;left:44%;color:#fff4cb;font:16px Georgia,serif}
+#slot0{color:#9eeaff}#slot1{color:#ffcc80}#slot2{color:#adf5c9}
+#notice{top:12%;width:100%;text-align:center;letter-spacing:.12em;color:#fff4ca;font-size:16px}
+#notice:not(:empty),#hint:not(:empty){padding:.6em 0;background:linear-gradient(90deg,transparent 15%,#060e12b8 50%,transparent 85%)}
+@media(max-width:940px){#pack{font-size:12px}#controls{bottom:auto;top:4%;font-size:11px}#notice{top:17%}#hint{bottom:14%}}
+@media(max-width:550px){#pack{font-size:11px;gap:.6em}#pack svg{display:none}#hint,#notice{font-size:13px}}
+
+#notice{left:4.3%;top:16%;width:fit-content;max-width:87%;line-height:1.6;font-size:15px;letter-spacing:.08em}
+#notice:not(:empty){border-left:2px solid #e2b77b;background:linear-gradient(90deg,#060e12cc,#060e1288);padding:.45em .9em}
+body:has(#map:not([hidden])) #notice,body:has(#map:not([hidden])) #hint{left:4.3%;width:auto;max-width:calc(83% - var(--sheet))}
+body:has(#map:not([hidden])) #pickup{left:24%;font-size:14px}
+#pack,#controls,#notice,#hint,#hud{z-index:1}
+#menu{z-index:2}
+#pack{background:linear-gradient(90deg,transparent,#050e15a6 9%,#050e1599 91%,transparent);padding:.47em 1em;margin-left:-1em}
+@media(max-aspect-ratio:6/5){
+  body{--sheet:min(70vh,89vw)}
+  #map{top:51%;right:calc(50% - var(--sheet) / 2)}
+  body:has(#map:not([hidden])) #notice{left:4%;top:10%;max-width:90%;font-size:12px}
+  body:has(#map:not([hidden])) #hint{max-width:90%;font-size:12px;bottom:10%}
+  body:has(#map:not([hidden])) #pickup{left:50%;top:20%;z-index:1}
+  #hud{top:3%}
+}
+#shroud{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 66% 43% at 50% 50%,transparent 39%,#0504049e 79%,#050303e6),linear-gradient(#080505a8,transparent 43% 57%,#080505cf)}
+#status{position:absolute;left:4.3%;top:5.2%;z-index:1;pointer-events:none}
+#hud{position:static;line-height:1.65}
+#stamina{margin-top:.46em;font-size:14px;letter-spacing:.18em;gap:.72em;align-items:center;filter:drop-shadow(0 1px 3px black);color:var(--flow)}
+#stamina:not([hidden]){display:flex}
+#stamina svg{width:20px;height:23px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+#stamina b{font-weight:400}
+#stamina i,#inspection i{display:block;width:clamp(108px,12vw,181px);height:5px;position:relative;background:#1c1718ca;outline:1px solid #d3c0a36e}
+#reserve,#checkFill{display:block;background:currentColor;transform-origin:left;height:100%}
+#stamina i:after{content:'';position:absolute;left:35%;width:2px;top:-2px;bottom:-2px;background:#472b22;box-shadow:1px 0 #ffebc699}
+#inspection{position:absolute;left:50%;bottom:23%;transform:translateX(-50%);color:var(--check);letter-spacing:.22em;text-shadow:0 1px 6px #000;font-size:14px;text-align:center;pointer-events:none;z-index:1}
+#inspection i{margin:11px auto;width:200px}
+#notice{top:calc(5.2% + 98px)}
+#menu small{max-width:86vw}
+@media(max-width:940px){#status{top:3%}#stamina{font-size:12px}#inspection{bottom:26%}}
+@media(max-height:550px){#notice{top:4%;left:33%}#inspection{bottom:28%}}
+#story{white-space:pre-line;max-width:48em;letter-spacing:.1em}
+#chapters{margin:0 0 1.8em;color:#e0bb84;font-size:14px;letter-spacing:.2em}
+#chapters:empty{display:none}
+#menu small{letter-spacing:.035em}
+#folio{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse,#090f18a8,#030609eb);padding:4vh 4vw;overflow:auto}
+#folio:not([hidden]){display:flex}
+body:has(#folio:not([hidden])) :is(#hud,#pack,#controls,#notice,#pickup,#hint,#status,#inspection){visibility:hidden}
+#ledger{position:relative;isolation:isolate;margin:auto;width:min(865px,92vw);display:grid;grid-template-columns:29% 71%;min-height:min(548px,90vh);color:#33261b;background:linear-gradient(99deg,#cfb88b66,transparent 26%,#926d4129 65%,transparent),#e9d9b2;box-shadow:0 0 0 2px #483224,0 0 0 6px #211711,0 29px 70px #000b,inset 0 0 36px #68482173}
+#ledger:before{content:"";pointer-events:none;position:absolute;inset:0;opacity:.16;mix-blend-mode:multiply;z-index:2;background:url("data:image/svg+xml,%3Csvg width='145' height='145' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.58' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath filter='url(%23n)' d='M0 0h145v145H0z'/%3E%3C/svg%3E")}
+#illustration{position:relative;background:linear-gradient(90deg,#3323161c,transparent 12%,transparent 93%,#41251269),linear-gradient(#d0ba90,#e4d4ad 45%,#867a63);border-right:1px solid #6c5035;overflow:hidden}
+#illustration svg{position:absolute;bottom:0;left:0;width:100%;height:auto}
+#folioPlace{position:relative;z-index:1;margin:12% auto;writing-mode:vertical-rl;font:36px "Kaiti TC","STKaiti",serif;letter-spacing:.25em;border-inline:1px solid #6a563f7a;padding:.3em .22em 0}
+#illustration b{position:absolute;top:2em;left:10%;writing-mode:vertical-rl;letter-spacing:.25em;border:2px solid #9d3423;color:#9d3423;font-size:14px;padding:5px 2px 3px;transform:rotate(-5deg)}
+#leaf{padding:clamp(20px,3vw,38px) clamp(22px,3.7vw,48px) 24px;box-shadow:inset 12px 0 18px -14px #3b2b16;display:flex;flex-direction:column;gap:14px}
+#leaf header,#folioBar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+#leaf header{color:#7c4128;font-size:13px;letter-spacing:.16em;border-bottom:3px double #9f815c;padding-bottom:9px}
+#folioTitle{font:600 clamp(26px,3.4vw,36px) "Kaiti TC","STKaiti",serif;margin:0;letter-spacing:.18em}
+#folioBody,#folioNext,#leaf blockquote,.clues{letter-spacing:.063em;font-size:clamp(15px,1.52vw,18px);line-height:1.85}
+#folioNext{color:#78321e;font-size:15px;margin-top:auto;border-left:2px solid #9b432c;padding-left:12px}
+#leaf blockquote{padding:14px 17px;background:#b1915533;color:#632917;margin:5px 0;font-weight:600}
+#folioPlay:empty{display:none}
+#folioRecord{font-size:13px;letter-spacing:.04em}
+#folioBar{border-top:1px solid #9f815c;padding-top:12px}
+#folio button{color:#50261a;letter-spacing:.083em;font-size:15px;padding:.48em .77em;cursor:pointer;isolation:auto;text-shadow:none;background:#7546260b;border:1px solid #815f42;line-height:1.45}
+#folio button:before,#folio button:after{content:none}
+#folio button:hover,#folio button:focus-visible,#folio button.vow{background:#762c1f;color:#fff0d3;border-color:#552011}
+#folio button.vow{display:block;margin:8px auto 12px;width:100%;padding:.8em}
+#folio button.vow:hover{background:#983e25}
+#folio kbd{font:15px Georgia,serif;border:1px solid currentColor;padding:1px 4px;margin-right:.4em}
+#folioTools button{margin-right:6px}
+.clues{list-style:none;margin:0;padding:0;font-size:15px;color:#564435}
+.clues li{border-bottom:1px solid #97784f54;padding:5px 0}
+.clues li:before{content:"◇";margin:0 10px 0 2px;color:#7c6448}
+.clues li.found{color:#782819}.clues li.found:before{content:"◆";color:#9b3921}
+.strip,.tones,.sequence{display:flex;align-items:center;justify-content:center;gap:clamp(10px,2vw,23px);margin:4px 0 18px}
+.strip{background:linear-gradient(transparent 48%,#916138 49%,#916138 50%,transparent 51%);color:#70391f;font-size:15px}
+.strip span{background:#e4d1a9;padding:.2em}
+.strip b{font:26px "Kaiti TC","STKaiti",serif;text-align:center;padding:12px 9px;width:58px;background:repeating-linear-gradient(0deg,transparent 0 4px,#6c350c30 4px 5px),radial-gradient(ellipse,#fcecb4,#da8644);border:2px solid #9b4922;border-radius:40%;box-shadow:0 9px 0 -6px #492815,0 -9px 0 -6px #492815}
+.sequence{font-size:22px;color:#8b3321;min-height:30px;margin:0}
+.lightboard{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;width:min(220px,55vw,33vh);margin:auto;background:#40281c;padding:7px;box-shadow:0 0 0 2px #ad8850,0 4px 12px #57311755}
+#folio .lightboard button{position:relative;display:grid;place-items:center;aspect-ratio:1;padding:0;background:#2d2e29;border:1px solid #776144;color:#ead2a9}
+.lightboard span:first-child{position:absolute;left:5%;top:1%;font:13px Georgia}
+.lightboard i{display:block;width:48%;height:48%;border-radius:60% 4% 60% 55%;transform:rotate(-45deg);background:#151917;border:1px solid #7f6949}
+#folio .lightboard button.lit{background:radial-gradient(#ad5823,#562516);color:#fff5d3}
+.lightboard .lit i{background:radial-gradient(circle at 40% 65%,#fffde3 17%,#ffcc64 55%,#ff8a21);border-color:#fff5a6;box-shadow:0 0 13px #ff9c28}
+#folio .lightboard :is(button:hover,button:focus-visible,button.suggested){outline:2px solid #ffedaf;outline-offset:-3px}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+@media(max-width:700px),(max-height:570px){
+  #ledger{grid-template-columns:1fr;min-height:0}
+  #illustration{display:none}
+  #leaf{gap:9px;padding:17px 20px}
+  #folio button{font-size:14px;padding:.48em}
+  #folioBar{gap:5px}#folioRecord{font-size:12px}
+  #folioBody,#folioNext,#leaf blockquote,.clues{font-size:14px;line-height:1.65}
+  #menu small{font-size:11px;line-height:1.5}#story{line-height:1.7;font-size:14px}
+  .tones{gap:6px}.lightboard{width:min(185px,54vw)}
+}
+</style>
+</head>
+<body>
+<script src="three.js"></script>
+<svg width="0" height="0" style="position:absolute"><defs>
+<filter id="ink"><feTurbulence type="fractalNoise" baseFrequency=".28" numOctaves="3" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="3.5"/></filter>
+</defs></svg>
+<div id="veil"></div><div id="shroud" hidden></div>
+<div id="status"><div id="hud"></div>
+<div id="stamina" hidden><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 2v8m0-2-5 6m5-6 5 6M9 6C5 7 1 14 1 21q0 4 5 2l3-2q1-1 1-4V9M15 6c4 1 8 8 8 15q0 4-5 2l-3-2q-1-1-1-4V9"/></svg><b id="breathing">體力</b><i><span id="reserve"></span></i></div>
+</div>
+<div id="inspection" hidden>她正在查看<i><span id="checkFill"></span></i></div><div id="hint"></div><div id="controls"></div>
+<div id="pack" hidden>
+<div id="slot0"><b>1</b><svg viewBox="0 0 26 34"><circle cx="13" cy="11" r="9"/><circle cx="13" cy="11" r="6.5"/><path d="M11 20l1 11h2l1-11M13 7l2 4-2 4-2-4Z"/></svg>尋印鏡<span id="count0"></span><em id="timer0"></em></div>
+<div id="slot1"><b>2</b><svg viewBox="0 0 26 34"><path d="M10 7Q13-2 16 7M3 25q3-4 3-12a7 7 0 0 1 14 0q0 8 3 12ZM6 19h14M10 25q3 8 6 0"/><circle cx="13" cy="14" r="2"/></svg>鎮魂鈴<span id="count1"></span><em id="timer1"></em></div>
+<div id="slot2"><b>3</b><svg viewBox="0 0 26 34"><path d="M10 4h6v5q7 4 2 9 10 11-5 13Q-2 29 8 18 3 13 10 9ZM8 8h10M8 18h10"/><circle cx="13" cy="24" r="2.5"/></svg>疾風露<span id="count2"></span><em id="timer2"></em></div>
+</div>
+<div id="notice" role="status"></div>
+<div id="pickup" hidden><span id="origin"></span><b id="receipt"></b></div>
+<div id="map" hidden>
+<svg viewBox="-153 -155 306 310" role="img" aria-label="手繪霧隱山巡山圖">
+<defs>
+  <path id="sheet" d="M-148-147L-129-146-124-147-88-146-77-148-62-147-47-145.5-11-146 0-148 16-146 37-147 58-146 75-147 85-146 124-148 146-146 148-124 146-95 147-84 145-81 147-79 146-42 148-32 146-16 147-6 145-4 147-1 146 20 148 56 146 75 148 79 147 84 148 106 146 146 121 148 118 146 116 147 87 146 77 148 60 147 12 148 0 146-25 147-47 146-68 148-96 147-98 144-100 147-146 146-148 128-147 111-148 106-146 102-147 94-146 68-147 65-146 63-147 47-146 9-145-1-147-10-146-61-148-66-146-67-147-86-146-118Z"/>
+  <clipPath id="paperEdge"><use href="#sheet"/></clipPath>
+  <radialGradient id="lamp" cx=".46" cy=".39" r=".72">
+    <stop stop-color="#f7e6bd"/><stop offset=".54" stop-color="#e0c799"/><stop offset=".84" stop-color="#b3976a"/><stop offset="1" stop-color="#614835"/>
+  </radialGradient>
+  <linearGradient id="crease">
+    <stop stop-color="#54361c" stop-opacity="0"/><stop offset=".65" stop-color="#61391b" stop-opacity=".08"/>
+    <stop offset=".75" stop-color="#46290e" stop-opacity=".23"/><stop offset=".77" stop-color="#fff4c6" stop-opacity=".38"/><stop offset="1" stop-color="#ffffed" stop-opacity="0"/>
+  </linearGradient>
+  <filter id="fibre" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".52 .87" numOctaves="3" seed="23" result="grain"/>
+    <feColorMatrix in="grain" values="0 0 0 0 .18  0 0 0 0 .07  0 0 0 0 .02  1 0 0 0 -.31"/>
+  </filter>
+  <filter id="aged" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency=".038" numOctaves="4" seed="13"/>
+    <feColorMatrix values="0 0 0 0 .26  0 0 0 0 .15  0 0 0 0 .05  1.4 0 0 0 -.65"/>
+  </filter>
+  <path id="cedar" d="M0-6l-1.9 3.8 1.1-.3-2.4 3.6 1.8-.6-2.6 3.7 3.4-.9.1 1.8h.9V3L4 4.1.9.6l2.3.4-2.4-3.3 1.1.4Z"/>
+  <g id="grove" fill="#4e5338">
+    <use href="#cedar" transform="translate(-5 -2) scale(.85 1.25)"/>
+    <use href="#cedar" transform="translate(2.6 -3.7) scale(1.1 1.44)"/>
+    <use href="#cedar" transform="translate(9 1) scale(.8)"/>
+    <use href="#cedar" transform="translate(-9 4) scale(.68)"/>
+    <use href="#cedar" transform="translate(-1 4.4) scale(.94 1.1)"/>
+    <use href="#cedar" transform="translate(5 5.5) scale(.57 .75)"/>
+  </g>
+  <g id="ridge" stroke="#665639" stroke-width=".56" stroke-linejoin="round">
+    <path d="M-19 4l7-9 6 4L1-11 9 0l3-3 9 8" fill="#ac9565" fill-opacity=".46"/>
+    <path d="M-19 4l7-9-2 6 8-2L1-11-1-2l5 4M-6-1l-4 5M9 0l2 3M2-7l3 6M12-3l1 5M-3 3l-3 3m0-3-3 3M-23 6h11m-6 2h10m13-3h12m-9 2h16" fill="none"/>
+  </g>
+  <pattern id="ripples" width="18" height="6" patternUnits="userSpaceOnUse">
+    <path d="M0 1q4 2 9 0t9 0M4 4q2 1 8-.2" fill="none" stroke="#d7ddc4" stroke-width=".57"/>
+  </pattern>
+  <path id="river" d="M-143 21Q-126 19-100 22T-51 22T0 22T52 22T100 22Q120 23 143 19V31Q122 35 100 34T52 34T0 34T-51 34T-100 34Q-123 32-143 37Z"/>
+  <path id="trails" d="M-100-96H100V96H-100ZM-100-52H100M-100 52H100M-106 0H107M-52-96V96M52-96V96M0-109V96M-73 96v10M72 96v10M-76-96v-8M76-96v-8"/>
+  <g id="ford" stroke="#67412b" stroke-width=".8" fill="#d9b479">
+    <path d="M-2-7h4V7h-4Z"/><path d="M-2-4h4m-4 2h4m-4 2h4m-4 2h4m-4 2h4" stroke-width=".45"/>
+  </g>
+  <g id="blossom" fill="#ad3021" stroke="none">
+    <path d="M0-6 1-2 4-4 3-1 6-1 2 2 3 4 0 3-3 4-2 2-6-1-3-1-4-4-1-2Z"/>
+  </g>
+  <g id="pin">
+    <circle r="8" fill="#fbe043" opacity=".47"/><path d="M0-6 5.5 0 0 6-5.5 0Z" fill="#ffc715" stroke="#63280b" stroke-width="1.4"/>
+    <path d="M0-4 3.5 0 0 4-3.5 0Z" fill="none" stroke="#fffbc8" stroke-width="1"/>
+  </g>
+</defs>
+
+<defs>
+  <linearGradient id="knuckle" x2=".72" y2=".57">
+    <stop stop-color="#c19a77"/><stop offset=".36" stop-color="#85634e"/><stop offset=".72" stop-color="#4b3732"/><stop offset="1" stop-color="#201923"/>
+  </linearGradient>
+  <linearGradient id="skin" x1="0" y1=".53" x2=".85" y2=".2">
+    <stop stop-color="#2a1c1a"/><stop offset=".22" stop-color="#4c3126"/><stop offset=".36" stop-color="#835039"/><stop offset=".5" stop-color="#bd835e"/>
+    <stop offset=".65" stop-color="#a8795e"/><stop offset=".86" stop-color="#674638"/><stop offset="1" stop-color="#241921"/>
+  </linearGradient>
+  <radialGradient id="thumbTone" cx=".37" cy=".28" r=".73">
+    <stop stop-color="#eac19b" stop-opacity=".82"/><stop offset=".4" stop-color="#b28169" stop-opacity=".54"/><stop offset=".74" stop-color="#985239" stop-opacity=".19"/><stop offset="1" stop-color="#160f16" stop-opacity=".62"/>
+  </radialGradient>
+  <linearGradient id="shell" x2=".88" y2=".35">
+    <stop stop-color="#895547"/><stop offset=".23" stop-color="#b98876"/><stop offset=".57" stop-color="#ecc4ac"/><stop offset=".85" stop-color="#c58d7c"/><stop offset="1" stop-color="#935c51"/>
+  </linearGradient>
+  <linearGradient id="indigo" x1=".05" y1=".45" x2=".55" y2=".24">
+    <stop stop-color="#090f15"/><stop offset=".26" stop-color="#2c3b40"/><stop offset=".46" stop-color="#465459"/><stop offset=".68" stop-color="#1e292d"/><stop offset=".82" stop-color="#131e26"/><stop offset="1" stop-color="#060b10"/>
+  </linearGradient>
+  <linearGradient id="cordHue" x1="0" x2=".95" y2=".23">
+    <stop stop-color="#280e0b"/><stop offset=".33" stop-color="#7e2119"/><stop offset=".55" stop-color="#d34a29"/><stop offset=".82" stop-color="#781a15"/><stop offset="1" stop-color="#240b0a"/>
+  </linearGradient>
+  <pattern id="weave" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(27)">
+    <path d="M0 0H6M0 3H6M1.5 0V6M4.5 0V6" stroke="#bacace" fill="none" opacity=".24" stroke-width=".45"/>
+    <path d="M0 1H3M3 4H6" stroke="#11151c" stroke-width=".55"/>
+  </pattern>
+  <filter id="gripShade" x="-50%" y="-25%" width="200%" height="150%"><feGaussianBlur stdDeviation="2.4"/></filter>
+  <g id="curled">
+    <path fill="url(#knuckle)" d="M-12-10Q-7-19 0-17L13-12Q20-9 22-2L29 8Q35 12 34 19Q39 23 38 32L42 45Q43 60 33 69L-8 59Z"/>
+    <path fill="#2b1918" d="M-3-1Q13-7 22-2Q11-5-2 3ZM0 12Q24 5 29 8Q8 11 0 17ZM0 26Q22 18 34 19Q20 20 1 30Z"/>
+    <path d="M-3-15Q2-19 14-11M3-3Q16-6 20-3M14 10L25 9" fill="none" stroke="#f6d0a3" opacity=".25" stroke-width="1"/>
+  </g>
+  <path id="thumb" d="M-18 3C-23-7-14-14-6-9Q-1-7 4 0L14 10Q18 12 20 17L31 29Q38 33 40 44Q42 58 49 72L58 91L13 110L7 84Q-1 76-2 61Q-5 51-4 42L-5 28Q-6 23-9 19Q-14 13-18 3Z"/>
+  <path id="sleeve" d="M-1 91Q19 73 50 67L58 70 65 84 64 90Q78 96 79 108L100 134 130 166 180 321H44L23 166Q10 137 9 124L2 114Q-4 101-1 91Z"/>
+  <clipPath id="thumbMask"><use href="#thumb"/></clipPath>
+  <g id="grip">
+    <path d="M-21 8Q-24-7-12-9L1 0 7 99Q-4 93-6 76L-9 42Z" fill="#2d180d" opacity=".69" filter="url(#gripShade)"/>
+    <use href="#thumb" fill="url(#skin)" stroke="#241918" stroke-width=".52"/>
+    <use href="#thumb" fill="url(#thumbTone)"/>
+    <g clip-path="url(#thumbMask)">
+      <path d="M-6 29Q-2 32 0 43Q0 60 18 77L10 55Q6 43 6 34L2 26Z" fill="#532317" opacity=".23"/>
+      <path d="M9 30Q23 31 33 49L31 43Q26 36 20 35Q15 32 9 30M4 41Q11 56 11 63L7 57Z" fill="#773627" opacity=".28"/>
+      <path d="M-7 32Q-3 50 1 56M-12 14L-6 20M14 42Q28 54 26 68" fill="none" stroke="#ffdcad" stroke-width="1.3" opacity=".12"/>
+      <path d="M-25-12H62V115H-25Z" filter="url(#fibre)" opacity=".42"/>
+    </g>
+    <path d="M-15-4Q-11-10-4-6L2 2Q4 8-3 11Q-7 13-10 8L-15 1Z" fill="#612d24" opacity=".55"/>
+    <path d="M-15-3Q-11-8-5-6L1 2Q3 7-3 10Q-7 11-9 7L-14 1Z" fill="url(#shell)"/>
+    <path d="M-15-3Q-10-8-5-6L-4-4Q-10-5-14-1Z" fill="#e9d6b9" opacity=".82"/>
+    <path d="M-11-2Q-7 2-6 6M-7 10Q-3 4 1 5" stroke="#fae2ce" stroke-width=".82" opacity=".48" fill="none"/>
+    <g stroke="#683e31" opacity=".52" stroke-width=".56" fill="none">
+      <path d="M-7 18Q-4 15 5 14M-7 19Q2 16 8 17M-3 20L5 19M-5 23L3 21M6 14L9 15M-1 30L8 25M9 31Q17 28 19 25"/>
+      <path d="M7 77Q23 81 40 71M16 75Q23 76 31 74M9 79Q15 83 31 78"/>
+    </g>
+    <path d="M-17-4Q-16-9-12-9M-9-9Q-4-9 4 1L14 11Q18 13 20 17M22 20L31 30" fill="none" stroke="#ffe1b2" stroke-width=".85" opacity=".57"/>
+    <use href="#sleeve" fill="url(#indigo)" stroke="#0c1217" stroke-width="1.4"/>
+    <use href="#sleeve" fill="url(#weave)" opacity=".58"/>
+    <path d="M0 96Q21 77 57 72M6 108Q34 91 62 86M11 124Q43 104 71 101" stroke="#091720" stroke-width="4.6" fill="none" opacity=".7"/>
+    <path d="M1 93Q28 73 55 71M6 104Q33 86 60 83M9 116Q33 95 65 93" stroke="#b48d5c" stroke-width="1" fill="none" opacity=".48"/>
+    <path d="M4 99Q32 80 59 77M10 111Q35 93 64 89" stroke="#b3a586" stroke-width=".9" stroke-dasharray="2.2 1.35" fill="none" opacity=".64"/>
+    <path d="M13 123L38 160 17 121M61 99Q55 121 70 133L45 112 51 128 24 121Z" fill="#050c14" opacity=".49"/>
+  </g>
+</defs>
+<use href="#curled" transform="translate(-147 59) scale(-1 1)"/>
+<use href="#curled" transform="translate(147 39)"/>
+<use href="#sheet" transform="translate(-1 2.1)" fill="#402a1d" stroke="#342416" stroke-width="1.8"/>
+<use href="#sheet" fill="url(#lamp)" stroke="#86633f" stroke-width="1.3"/>
+<g clip-path="url(#paperEdge)">
+  <path d="M-155-154H155V154H-155Z" filter="url(#aged)" opacity=".57"/>
+  <path d="M-155-154H155V154H-155Z" filter="url(#fibre)" opacity=".215"/>
+  <g stroke="#3e3525" fill="none">
+    <path d="M-141-141H141V141H-141Z" stroke-width=".86"/>
+    <path d="M-139-139H139V139H-139Z" stroke-width=".38"/>
+    <path d="M-142-134h9v-8M133-142v8h9M-142 134h9v8M133 142v-8h9" stroke-width="1.6"/>
+  </g>
+  <g opacity=".49">
+    <use href="#ridge" transform="translate(-108 -106) scale(1.25 1.38)"/>
+    <use href="#ridge" transform="translate(-51 -109)"/>
+    <use href="#ridge" transform="translate(40 -110) scale(1.3 1.6)"/>
+    <use href="#ridge" transform="translate(-82 -69) scale(.84 1.33)"/>
+    <use href="#ridge" transform="translate(78 -70) scale(1 1.4)"/>
+    <use href="#ridge" transform="translate(-75 81) scale(1 1.4)"/>
+    <use href="#ridge" transform="translate(80 79) scale(.8 1.25)"/>
+    <use href="#ridge" transform="translate(32 82) scale(.82)"/>
+    <use href="#ridge" transform="translate(-33 85) scale(.7)"/>
+    <use href="#ridge" transform="translate(-107 113) scale(1.27 1.61)"/>
+    <use href="#ridge" transform="translate(111 111) scale(1.1 1.56)"/>
+  </g>
+  <g opacity=".42">
+    <use href="#grove" x="-119" y="-74"/><use href="#grove" x="-80" y="-57"/>
+    <use href="#grove" x="-111" y="-38"/><use href="#grove" x="-68" y="-34"/>
+    <use href="#grove" x="-87" y="-29"/><use href="#grove" x="-34" y="-74"/>
+    <use href="#grove" x="-23" y="-20"/><use href="#grove" x="26" y="-17"/>
+    <use href="#grove" x="37" y="-78"/><use href="#grove" x="20" y="-84"/>
+    <use href="#grove" x="116" y="-67"/><use href="#grove" x="68" y="-31"/>
+    <use href="#grove" x="83" y="-39"/><use href="#grove" x="119" y="-36"/>
+    <use href="#grove" x="-27" y="10"/><use href="#grove" x="82" y="11"/>
+    <use href="#grove" x="-82" y="42"/><use href="#grove" x="63" y="40"/>
+    <use href="#grove" x="30" y="40"/><use href="#grove" x="-31" y="41"/>
+    <use href="#grove" x="-79" y="66"/><use href="#grove" x="-42" y="65"/>
+    <use href="#grove" x="38" y="64"/><use href="#grove" x="74" y="65"/>
+    <use href="#grove" x="20" y="111"/><use href="#grove" x="42" y="114"/>
+    <use href="#grove" x="-31" y="113"/><use href="#grove" x="-48" y="111"/>
+  </g>
+  <g fill="none" stroke="#78432b" stroke-width=".49" opacity=".57">
+    <path d="M-118-21Q-129-25-122-45T-130-85Q-139-124-88-120M-117-26Q-125-32-118-45T-122-79Q-137-119-94-117M-98-38Q-75-60-64-40T-87-19Q-104-20-98-38M-91-35Q-79-54-70-40T-86-24Z"/>
+    <path d="M51-103Q91-139 109-93T129-50Q129-31 120-20M53-107Q96-143 113-94T134-51M59-69Q69-92 89-84T87-65Q59-48 59-69ZM65-70Q74-85 86-80T82-67Q65-60 65-70Z"/>
+    <path d="M-91 59Q-110 78-89 88T-62 72Q-65 52-91 59M-88 63Q-101 78-89 83T-66 74Q-68 57-88 63M95 89Q77 88 68 82T67 62Q96 48 95 89ZM91 86Q69 82 67 71T85 63Q91 68 91 86Z"/>
+  </g>
+  <use href="#river" stroke="#474e40" stroke-width=".7" fill="#658889" opacity=".84"/>
+  <use href="#river" fill="url(#ripples)"/>
+  <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+    <use href="#trails" stroke="#714528" stroke-width="2.7"/>
+    <use href="#trails" stroke="#f6d9a3" stroke-width="1.65"/>
+    <use href="#trails" stroke="#79462b" stroke-width=".5" stroke-dasharray="1 2.7"/>
+  </g>
+  <use href="#ford" x="-100" y="28"/><use href="#ford" x="-52" y="28"/>
+  <use href="#ford" x="100" y="28"/><use href="#ford" x="52" y="28"/>
+  <g fill="#39281c">
+    <path d="M-118-129h83m66 0h67" stroke="#6b5236" stroke-width=".55"/>
+    <text x="-3" y="-124" style="font-size:13px;letter-spacing:3px;font-weight:700">霧隱山</text>
+    <g transform="translate(23 -129) rotate(5)" fill="#9c3820">
+      <rect x="-5" y="-5.2" width="10" height="10.5" rx=".85"/>
+      <path d="M-4-4H4V4H-4Z" stroke="#e4c994" stroke-width=".4" fill="none"/>
+      <text y="2.65" class="light" style="font-size:7.3px">祓</text>
+    </g>
+    <g transform="translate(117 -112)" stroke="#39281c" stroke-width=".54">
+      <circle r="12.5" fill="none" stroke-dasharray=".62 1.34"/><circle r="10.6" fill="none"/>
+      <path d="M0-12 2-2 12 0 2 2 0 12-2 2-12 0-2-2Z"/>
+      <path d="M0-15 3.4 3 0 1-3.4 3Z" class="vermilion"/><path d="M0 1 0-12-2 2Z" class="light" stroke="none"/>
+      <text y="-17" stroke="none" font-weight="bold">北</text>
+    </g>
+  </g>
+  <g class="places">
+    <g transform="translate(-76 -104)">
+      <path d="M-13 6Q-4 4 0 6T13 6L7 8H-12Z"/>
+      <path class="wash" d="M-10 6l-1-8 3-2 2 2L-5 6ZM-3 6V-6l2-2h3l2 2V6ZM6 6l1-9 3-1 2 2-1 8Z"/>
+      <path class="stroke" d="M-1-5H2M.5-5V1M-9-1l.4 3M9-1v3M-5 6l-3-3M5 5l1-4"/>
+      <path class="vermilion" d="M-3 2h7v1H-3Z"/>
+      <text y="20">荒塚</text>
+    </g>
+    <g transform="translate(0 -105)">
+      <path class="wash" d="M-10 7Q-2 5-3-1L-8-6-2-4-3-8H2L2-4 9-6 3 0Q1 5 10 7L3 6 0 8-3 6Z"/>
+      <path class="pine" d="M-10-1Q-18-3-10-7-12-11-5-10-3-16 3-12 11-13 10-8 16-8 13-3L8-2Q3-2 4-6L1-2-1-6-6-2Z"/>
+      <path d="M-4 0Q0 2 4 0M0 1V5M-3 1V4" class="stroke"/>
+      <path class="light" d="M-5-1L-3 0-5 3-6 2ZM3 0l2-1 1 3-2 1Z"/>
+      <text y="22">千年神木</text>
+    </g>
+    <g transform="translate(76 -104)">
+      <path d="M-14-5L-8-8H8L14-5 10-4H-12Z"/>
+      <path class="vermilion" d="M-12-4H12V-2H11V7H9V-2H-9V7H-11V-2H-12Z"/>
+      <path class="stroke" d="M-6-3v7M0-3v11M6-3v7M-13 7h26"/>
+      <path class="light" d="M-8 2q0-7 4 0Z M-2 4q1-8 4 0Z M4 2q1-7 4 0Z"/>
+      <path class="vermilion" d="M-7 3v3h1V3ZM0 5L-1 8H1ZM6 3v3h1V3Z"/>
+      <text y="20">風鈴迴廊</text>
+    </g>
+    <g transform="translate(0 -60)">
+      <path class="vermilion" d="M-10-3H10V7H-10Z"/>
+      <path d="M-14-5L-9-6 0-12 9-6 14-5 10-3H-10Z M-15 0L-9-1 0-7 9-1 15 0 10 2H-10Z"/>
+      <path class="line" d="M-10 0L0-5 10 0M-7 2V7M7 2V7M-2 7V1H2V7M0 2V7"/>
+      <path d="M-12 7H12V8H-12Z"/>
+      <path d="M5-13Q13-12 8-6Q16-11 10-15Z" fill="#aa782b" stroke="none"/>
+      <text y="18">月讀本殿</text>
+    </g>
+    <g transform="translate(-32 -50)">
+      <path d="M-7 7Q-3 4-4-4L-10-6-4-5-1-9-2-4 4-8-1-2-2 6 3 7Z"/>
+      <use href="#blossom" x="-8" y="-5"/><use href="#blossom" x="3" y="-6"/><use href="#blossom" x="-2" y="-9"/>
+      <path class="wash" d="M-1 7L2 2 5 1 7 4 10 3 13 7Z"/>
+      <path class="stroke" d="M-11 8H12M2 5L4 3M8 6L10 5"/>
+      <text y="18">紅楓石庭</text>
+    </g>
+    <g transform="translate(32 -50)">
+      <path class="pine" d="M-11 6l-2-16 1 1 3 15ZM11 6l1-16-1 1L9 6ZM-11-3q-4-2-4-6ZM10-4q-3-2-2-6ZM10 1l5-7-2 5Z"/>
+      <path d="M-10-5L-6-9H6L10-5Z M-7-5h1V3h-1ZM6-5H7V3H6Z"/>
+      <path class="stroke" d="M-6-3H6M0-3V3"/>
+      <path class="wash" d="M-8 2Q0-2 8 2V7Q0 10-8 7Z"/>
+      <ellipse cy="2" rx="8" ry="1.9" fill="#63523e"/>
+      <path class="stroke" d="M-8 5Q0 8 8 5M-4 4V6M3 4V6M0 6V8"/>
+      <text y="18">竹林古井</text>
+    </g>
+    <g transform="translate(-106 -7)">
+      <path class="wash" d="M-10-4H10V7H-10Z"/><path d="M-14-4L-8-10H7L14-4 11-3H-11Z M-3 0H3V7H-3Z"/>
+      <path class="stroke" d="M-12-3H12M-12 7H12M0-3V7"/><path class="line" d="M0 0V7M-9-6H8"/>
+      <path class="vermilion" d="M-9-3Q-14 1-9 4H-6Q-2 1-6-3Z M6-3Q2 1 6 4H9Q14 1 9-3Z"/>
+      <path class="line" d="M-10 0H-5M5 0H10"/>
+      <text y="19">燈籠宿場</text>
+    </g>
+    <g transform="translate(-52 -7)">
+      <path class="wash" d="M-5-5H5V8H-5Z"/>
+      <path d="M0-13L1-9 8-6 6-5H-6L-8-6-1-9Z M-10 0L0-5 10 0 7 1H-7Z M-11 5L0 1 11 5 8 6H-8ZM-8 8H8V9H-8Z"/>
+      <path class="line" d="M-5-.5H5M-6 4.5H6"/>
+      <text y="19">西塔墓園</text>
+    </g>
+    <g transform="translate(0 -10)">
+      <g class="vermilion" stroke-width=".46">
+        <path d="M-5 8V-1H-6V-2H6V-1H5V8H4V0H-4V8Z"/>
+        <path d="M-8 8V-4H-9V-5H9V-4H8V8H6V-3H-6V8Z"/>
+        <path d="M-11 8V-9H-13V-10H13V-9H11V8H9V-6H-9V8Z"/>
+      </g>
+      <path d="M-14-12Q0-9 14-12L12-9H-12Z M-12 7H-8V9H-12ZM8 7H12V9H8Z"/>
+      <text y="22">千重鳥居</text>
+    </g>
+    <g transform="translate(52 -7)">
+      <path d="M-13-5L-8-6 0-11 8-6 13-5 11-3H-11Z M-10-3H-8V7H-10ZM8-3H10V7H8Z M-12 7H12V8H-12Z"/>
+      <path d="M-6 5Q-4 3-4 0Q0-6 4 0Q4 3 6 5L5 6H-5Z" fill="#af7735"/>
+      <path d="M-4 1H4M-5 4H5M0-2V-5" class="stroke"/>
+      <text y="19">暮鐘堂</text>
+    </g>
+    <g transform="translate(106 -7)">
+      <path class="light" d="M-10-11L-4-7Q0-8 4-7L10-11 9-2 11 1 7 2Q0 14-7 2L-11 1-9-2Z"/>
+      <path class="vermilion" d="M-9-9L-5-6-8-4ZM9-9L5-6 8-4ZM0-6L1-4 0-2-1-4Z"/>
+      <path d="M-7-2L-2 1Q-6 2-7-2ZM7-2L2 1Q6 2 7-2ZM-1 3H1L0 4Z"/>
+      <path class="stroke" d="M-8 0L-6 2M8 0L6 2M-2 5Q0 4 2 5"/>
+      <text y="19">白狐稻荷社</text>
+    </g>
+    <g transform="translate(0 28)">
+      <path class="vermilion" d="M-14 3Q0-6 14 3V6Q0-2-14 6Z"/>
+      <path class="stroke" d="M-14-1Q0-10 14-1M-13-2V3M-8-5V1M-3-6V0M3-6V0M8-5V1M13-2V3" stroke-width="1.1"/>
+      <path class="line" d="M-13 4Q0-4 13 4"/>
+      <text x="18" y="14">朱橋</text>
+    </g>
+    <g transform="translate(0 56)">
+      <path class="vermilion" d="M-12-7H12V-5H10V9H7V-1H-7V9H-10V-5H-12Z"/>
+      <path d="M-15-10Q0-7 15-10L12-7H-12Z M-11 6H-7V9H-11ZM7 6H11V9H7Z M-2-6H2V-1H-2Z"/>
+      <path class="stroke" d="M-7 0Q0 6 7 0M-4 2V5M4 2V5M0 3V6"/>
+      <text y="22">山門</text>
+    </g>
+    <g transform="translate(-72 99)">
+      <path class="vermilion" d="M-9-3H8V7H-9Z"/>
+      <path d="M-13-3L-8-8H8L13-3Z M-11 6H11V8H-11Z M-4-2H3V6H-4Z"/>
+      <path class="line" d="M-7-2V5M-5-2V5M0-2V6M5-2V5M7-2V5"/>
+      <path class="wash" d="M-13 2q-2-4 2-5Q-7-2-9 2L-8 7H-14Z"/>
+      <text y="19">西供養堂</text>
+    </g>
+    <g transform="translate(72 99)">
+      <path class="wash" d="M-10-1H10V7H-10Z"/>
+      <path d="M-14-2L-7-4 0-10 7-4 14-2 10-1H-10Z M-12 6H12V8H-12Z M-4-1H4V6H-4Z"/>
+      <path class="vermilion" d="M-9-1H-7V6H-9ZM7-1H9V6H7Z"/>
+      <path class="line" d="M-3-4L0-7 3-4M0 0V6M-3 2H3"/>
+      <text y="19">東供養堂</text>
+    </g>
+  </g>
+  <g opacity=".79">
+    <path d="M-12-152H4V152H-12Z" fill="url(#crease)"/>
+    <path d="M-87-152H-71V152H-87Z M66-152H82V152H66Z" fill="url(#crease)" opacity=".67"/>
+    <g transform="rotate(90)">
+      <path d="M-11-152H5V152H-11Z" fill="url(#crease)"/>
+      <path d="M-86-152H-70V152H-86Z M62-152H78V152H62Z" fill="url(#crease)" opacity=".62"/>
+    </g>
+    <path d="M-143-136L-121-125M-147-86L-129-80M143 79L119 74M-149 125L-122 98M108-116L148-146M-71 142L-75 107M109 116L145 146" fill="none" stroke="#753f1d" opacity=".2"/>
+    <path d="M-142-135L-120-124M-146-85L-129-79M144 80L119 75M-148 126L-121 99M109-115L149-145M-70 142L-74 107M109 115L145 145" fill="none" stroke="#fff8d5" opacity=".33"/>
+  </g>
+  <path d="M-110 128H-55M55 128H110" stroke="#6b5236" stroke-width=".55"/>
+  <text id="legend" y="131">▲ 目前位置</text>
+  <g id="bloodPrint" opacity="0" transform="translate(101 -69) rotate(24)" fill="#6c0b08">
+    <path d="M-18-8Q-19-15-12-14L11-15Q18-14 18-6L14 11 10 20Q-8 25-15 12L-25-1Q-30-10-25-11L-18-4ZM-12 1Q-6-3 12-8Q1-6-12 1ZM-8 7L9 17Q1 15-8 7Z" fill-rule="evenodd"/>
+    <path d="M-14-17L-18-36M-5-18L-7-44M4-18L5-41M13-17L17-34M-27-5L-35-13" fill="none" stroke="#690805" stroke-width="6.2" stroke-linecap="round" stroke-dasharray="8 1.3 6 1 12"/>
+    <path d="M-13 8L1 42-9 11M8 15L17 40 11 10M13-17L14-5 17-8M-30-10L-15 17-21 0" opacity=".63"/>
+    <circle cx="2" cy="44" r="1.55"/><circle cx="-19" cy="-15" r="1"/><circle cx="19" cy="4" r="1.3"/>
+    <circle cx="17" cy="40" r=".95"/><circle cx="21" cy="9" r=".8"/><circle cx="-11" cy="23" r="1.6"/>
+  </g>
+  <g opacity="0" id="mark0"><use href="#pin"/></g>
+  <g opacity="0" id="mark1"><use href="#pin"/></g>
+  <g opacity="0" id="mark2"><use href="#pin"/></g>
+  <g id="you" fill="#fffef2" stroke="#073444" stroke-width="1.5" stroke-linejoin="round">
+    <circle r="7.9" fill="#066576" fill-opacity=".36" stroke-width=".5"/>
+    <path d="M0-7.5L5 5.6 0 3.3-5 5.6Z"/>
+  </g>
+</g>
+<use href="#grip" transform="translate(147 39)"/>
+<g transform="translate(-147 59) scale(-1 1)">
+  <use href="#grip"/>
+  <path d="M4 83Q27 67 47 68M7 85Q34 65 47 64" stroke="url(#cordHue)" stroke-width="3.2" fill="none"/>
+  <path d="M4 82Q27 66 47 67M8 84Q34 64 47 63" stroke="#fbc36b" stroke-width=".57" stroke-dasharray="1 2" opacity=".53" fill="none"/>
+  <circle cx="19" cy="75" r="4.1" fill="#6a3418" stroke="#311b13"/>
+  <circle cx="19" cy="74.6" r="3.1" fill="#c48730"/><circle cx="20" cy="73.6" r="1" fill="#f3d9a5"/>
+</g>
+</svg></div>
+<div id="folio" hidden role="dialog" aria-modal="true" aria-labelledby="folioTitle">
+  <section id="ledger">
+    <aside id="illustration" aria-hidden="true">
+      <b>返山</b><div id="folioPlace"></div>
+      <svg viewBox="0 0 250 350" fill="#363631">
+        <defs>
+          <path id="fir" d="M0 0L-5 21 -2 20 -10 35 -5 33 -16 53 -8 50 -21 66 -5 61 -23 77 -3 72 -2 98 3 98 2 73 24 79 9 61 18 66 9 50 17 55 5 33 11 38 3 18 7 22Z"/>
+          <linearGradient id="valleyInk" x2="0" y2="1"><stop stop-color="#575749"/><stop offset="1" stop-color="#b6a881"/></linearGradient>
+        </defs>
+        <circle cx="80" cy="102" r="40" fill="#a03c29" opacity=".85"/>
+        <g filter="url(#ink)">
+          <path d="M0 68L40 92 77 149 130 122 156 80 202 77 250 22V350H0Z" fill="url(#valleyInk)" opacity=".68"/>
+          <path d="M0 104L93 170 147 142 200 163 250 96V280H0Z" fill="#66624f" opacity=".46"/>
+          <g opacity=".63"><use href="#fir" x="27" y="106"/><use href="#fir" x="61" y="131"/><use href="#fir" x="209" y="84"/><use href="#fir" x="187" y="127"/></g>
+          <path d="M0 197L69 184 237 191 107 201 250 217 76 227 0 220" fill="#dbcca4" opacity=".62"/>
+          <path d="M0 243L50 227 128 263 250 205V350H0Z" fill="#403d33"/>
+          <path d="M70 247L170 247 164 253 193 260 139 268 196 281 107 297 214 331 173 350 0 349 103 310 63 296 149 278 84 268 143 254Z" fill="#b2a589"/>
+        </g>
+        <g fill="#56261d">
+          <path d="M57 164Q128 179 196 164L190 175Q130 185 64 175ZM64 192H188V198H64Z"/>
+          <path d="M77 175L85 176 81 250 71 250ZM162 176H171L178 250H168ZM121 179H131V195H121Z"/>
+          <path d="M81 199Q123 220 169 199" fill="none" stroke="#56261d" stroke-width="2"/>
+        </g>
+        <g fill="#242826"><use href="#fir" transform="translate(13 131) scale(1.9)"/><use href="#fir" transform="translate(48 183) scale(1.22)"/><use href="#fir" transform="translate(239 72) scale(2.3)"/><use href="#fir" transform="translate(203 151) scale(1.4)"/></g>
+        <path d="M0 263L91 288 44 332 112 350H0ZM250 247L179 276 234 303 194 350H250Z" fill="#272923"/>
+        <g fill="#f5d98b" stroke="#9c5329" stroke-width="2"><path d="M114 258h11v11h-11Z M148 282h14v14h-14Z M87 306h21v21H87Z"/></g>
+      </svg>
+    </aside>
+    <div id="leaf">
+      <header><span>霧隱　・　夜祭錄</span><span id="folioRecord"></span></header>
+      <h2 id="folioTitle"></h2>
+      <div id="folioBody"></div>
+      <div id="folioPlay"></div>
+      <div id="folioNext" role="status"></div>
+      <div id="folioBar">
+        <div id="folioTools" hidden><button data-act="help">H　提示</button><button data-act="reset">R　重置</button></div>
+        <button data-act="close">Esc　返回山中</button>
+      </div>
+    </div>
+  </section>
+</div>
+<div id="menu">
+  <div class="wordmark"><h1 id="title">霧隱</h1><span class="seal">返山</span></div>
+  <p id="story">十二年前，姊姊在霧隱山失蹤。昨夜，我收到她的信。<br>「明天，來朱橋接我。」<br>沿石道往北調查水燈，或取回三枚封印下山。</p>
+  <div id="chapters"></div>
+  <button id="go">踏入山門</button>
+  <small>WASD 移動　 滑鼠或方向鍵環視　 Q 調查　 J 手記　 M 地圖　 E 拾取　 1 / 2 / 3 道具<br>Shift 衝刺　 F 躲藏　 空白鍵 屏息　 回頭注視可定住她　 Esc / P 暫停</small>
+</div>
+<script src="rules.js"></script>
+<script src="setup.js"></script>
+<script src="atmosphere.js"></script>
+<script src="world.js"></script>
+<script src="craft.js"></script>
+<script src="scenery.js"></script>
+<script src="shelters.js"></script>
+<script src="valley.js"></script>
+<script src="haunting.js"></script>
+<script src="supplies.js"></script>
+<script src="weather.js"></script>
+<script src="hud.js"></script>
+<script src="pursuit.js"></script>
+<script src="audio.js"></script>
+<script src="omens.js"></script>
+<script src="survival.js"></script>
+<script src="story.js"></script>
+<script src="folio.js"></script>
+<script src="game.js"></script>
+</body></html>
