@@ -51,8 +51,10 @@ function buildShelters(){
     // bridge, altar or building occupies the first choice.
     for(const offset of [0,2,-2,4,-4])for(const s of [side,-side]){
       const a=u+(horizontal?offset:0),b=v+(horizontal?0:offset)
-      const nx=horizontal?0:s,nz=horizontal?s:0,x=a-2.6*nx,z=b-2.6*nz
+      const nx=horizontal?0:s,nz=horizontal?s:0,x=a-2.78*nx,z=b-2.78*nz
       if(waterLine(z)||waterLine(b)||!free(a,b))continue
+      // Sliding along one road must not put the cabinet on a crossing.
+      if(touchesRoad(x,z,1.04))continue
       let clear=true
       for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
         if(!free(x+i*.94,z+j*.94))clear=false
@@ -76,10 +78,10 @@ function buildShelters(){
       return
     }
   }
-  for(const z of [56,43,11,-4,-43,-68,-89,86])place(0,z,false,1)
+  for(const z of [43,11,-16,-43,-89,86])place(0,z,false,1)
   for(const side of [-1,1]){
-    for(const x of [52,100])for(const z of [-83,-61,-33,-10,10,40,60,83])place(side*x,z,false,side)
-    for(const z of [0,52,-52,96,-96])for(const x of [18,39,65,85])place(side*x,z,true,z>0?-1:1)
+    for(const x of [52,100])for(const z of [-83,-61,-25,10,40,76])place(side*x,z,false,side)
+    for(const z of [0,52,-52,96,-96])for(const x of (abs(z)===96?[26,74]:[18,39,76]))place(side*x,z,true,z>0?-1:1)
   }
 }
 function nearestShelter(){

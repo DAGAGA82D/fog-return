@@ -2,8 +2,8 @@
 const X_LIMIT=120, Z_LIMIT=117, START=63, EXIT=57
 const pools=[
   [[-23,55,'西祈願架'],[23,55,'東祈願架'],[-3,41,'朱橋西燈'],[3,41,'朱橋東燈'],[3,83,'南參道']],
-  [[-52,0,'西塔墓園'],[52,0,'暮鐘堂'],[0,-56,'月讀本殿'],[-30,-49,'紅楓石庭'],[30,-49,'竹林古井']],
-  [[-104,0,'燈籠宿場'],[104,0,'白狐稻荷社'],[0,-100,'千年神木'],[-72,99,'西供養堂'],[72,99,'東供養堂'],[-76,-99,'荒塚'],[76,-99,'風鈴迴廊']]
+  [[-56.4,-3,'西塔墓園','x'],[56.4,-3,'暮鐘堂','x'],[3,-56.5,'月讀本殿','z'],[-30,-49,'紅楓石庭'],[30,-49,'竹林古井']],
+  [[-104,0,'燈籠宿場'],[104,0,'白狐稻荷社'],[3,-100,'千年神木'],[-72,99,'西供養堂'],[72,99,'東供養堂'],[-76,-99,'荒塚'],[76,-99,'風鈴迴廊']]
 ]
 let sites=[]
 const cells=new Map(), tiles=[]
@@ -17,10 +17,35 @@ const crown=new T.PlaneGeometry().translate(0,.5,0)
 const cap=new T.CylinderGeometry(.20,.57,1,8),grassBlade=new T.PlaneGeometry(1,1,1,2)
 const {sin,cos,PI,abs,hypot}=Math, TAU=2*PI
 const red=0xbe3218,ink=0x1c2022,oak=0x45291c,granite=0x656663,gold=0xdb9841
+// Half the three-slab paving width, plus a small allowance for tilted edges.
+const pavingEdge=1.62,sideBridgeEdge=2.02
+function touchesRoad(x,z,r){
+  const a=abs(x),b=abs(z),gap=pavingEdge+r
+  return b<110+r&&(a<gap||abs(a-52)<gap||abs(a-100)<gap)||
+    a<101+r&&(b<gap||abs(b-52)<gap||abs(b-96)<gap)
+}
 const waterLine=z=>z>22&&z<34
+// Stepped stone bases under the halls. Walkers climb the visible tiers.
+const platforms=[]
+function platformY(x,z){
+  let y=0
+  for(const [px,pz] of platforms){
+    const dx=abs(x-px),dz=abs(z-pz)
+    if(dx>=5||dz>=4)continue
+    for(let i=3;i>=0;i--)if(dx<5-.29*i&&dz<4-.225*i){y=Math.max(y,.205+.18*i);break}
+  }
+  return y
+}
+// Footprints of built objects. Random trees and rocks move off the map
+// rather than grow through a lantern, gate pillar or grave.
+const structures=[]
+function claim(x,z,r){structures.push([x,z,r])}
+function crowded(x,z,r){
+  return structures.some(([u,v,s])=>(x-u)**2+(z-v)**2<(r+s)**2)
+}
 function groundY(x,z){
-  if(!waterLine(z))return 0
-  if(abs(abs(x)-52)<1.88||abs(abs(x)-100)<1.88)return .07
+  if(!waterLine(z))return platformY(x,z)
+  if(abs(abs(x)-52)<sideBridgeEdge||abs(abs(x)-100)<sideBridgeEdge)return .07
   if(abs(x)<=2.32)return .16+.64*sin((z-22)*PI/12)
   return -.24
 }
@@ -101,7 +126,7 @@ function updateDetails(){
     for(let j=0;j<items.length;j++){
       const {matrix,color,bounds}=items[j]
       const d=bounds.center.distanceToSquared(detailEye)
-      if(d>farSq)continue
+      if(d>farSq*reach*reach)continue
       detailSphere.copy(bounds)
       detailSphere.radius+=1.6+.14*Math.sqrt(d)
       if(!mainFrustum.intersectsSphere(detailSphere)&&!mirrorFrustum.intersectsSphere(detailSphere))continue
@@ -135,7 +160,7 @@ function finish(){
     mesh.matrixAutoUpdate=false
     if(chunk){
       const range=geo===leafGeo?26:geo===grassBlade?40:82
-      mesh.userData.cutoffSq=(mesh.boundingSphere.radius+range)**2
+      mesh.userData.range=range
       if(distantShape.has(geo)){
         mesh.computeBoundingBox()
         mesh.userData.full=geo;mesh.userData.simple=distantShape.get(geo)
@@ -156,7 +181,7 @@ function cullTiles(){
   updateDetails()
   for(const mesh of tiles){
     const b=mesh.boundingSphere
-    mesh.visible=b.center.distanceToSquared(C.position)<mesh.userData.cutoffSq
+    mesh.visible=b.center.distanceToSquared(C.position)<(b.radius+mesh.userData.range*reach)**2
     const lod=mesh.userData
     if(mesh.visible&&lod.simple){
       const distance=mesh.boundingBox.distanceToPoint(C.position)
@@ -196,6 +221,7 @@ function gate(x,z,s,ornate=false){
   for(const i of [-1,1]){
     const a=x+i*pillar
     block(a,z,.32*s)
+    claim(a,z,.45*s)
     moonShade(a,z,2.29*s,.55*s,7.2*s,.8)
     rod(a,2.32*s,z,.52*s,4.64*s,red,2,column)
     rod(a,.39*s,z,.59*s,.82*s,ink)
@@ -203,7 +229,9 @@ function gate(x,z,s,ornate=false){
     for(const h of [.78,.87,3.44,3.91,4.36])rod(a,h*s,z,.593*s,.045*s,gold)
     rod(a,4.42*s,z,.78*s,.15*s,ink)
     if(ornate){
-      paper(x+i*1.61*s,2.85*s,z+.21*s,s*.86)
+      // On narrow gates, hang the lanterns on the outer ends of the beam.
+      const offset=(1.61-.25)*s>pavingEdge+.06?1.61:2.72
+      paper(x+i*offset*s,2.85*s,z+.21*s,s*.86)
       box(a,2.15*s,z+.275*s,.145*s,.61*s,.016*s,0xd7b473,3,i*.15)
       for(let j=-3;j<=3;j++)box(a,2.15*s+j*.06*s,z+.289*s,.072*s,.024*s,.02*s,ink,3,j*.38)
     }
@@ -243,6 +271,7 @@ function bridge(){
   for(const z of [22,34])for(const i of [-1,1])toro(2.74*i,z,.92)
 }
 function building(x,z,levels,bell=false){
+  platforms.push([x,z])
   for(let i=0;i<4;i++)box(x,.11+i*.18,z,10-i*.58,.19,8-i*.45,granite,7)
   for(let level=0;level<levels;level++){
     let y=.78+level*4.12, s=1-level*.094
@@ -286,6 +315,7 @@ function building(x,z,levels,bell=false){
 }
 function grave(x,z){
   block(x,z,.44)
+  claim(x,z,.62)
   moonShade(x,z,.86,.58,2.92,.73)
   for(let j=0;j<3;j++)box(x,.13+j*.19,z,1.14-j*.22,.206,.96-j*.15,granite,7)
   const lean=(rand()-.5)*.12
@@ -322,10 +352,11 @@ function limb(x,y,z,a,b,c,w){
   put(branch,2,0x271f19,(a+x)*.5,(b+y)*.5,(c+z)*.5,w,len,w,-Math.acos((b-y)/len),Math.atan2(z-c,a-x))
 }
 function tree(x,z,w,maple=false){
-  if(abs(x)<95&&abs(z)<94&&reserved(x,z))x=Math.sign(x||1)*142
+  if(abs(x)<95&&abs(z)<94&&reserved(x,z)||crowded(x,z,w*.75))x=Math.sign(x||1)*142
   const h=maple?7+rand()*3:11+rand()*12
   const color=maple?[0xb51e09,0xff4e06,0xae1409,0xde3011]:[0x11251f,0x192e26,0x263528]
-  block(x,z,w*.44)
+  // The trunk flares to about .58 w at the ground.
+  block(x,z,w*.58)
   shadow(x,z,4*w,.48)
   moonShade(x,z,h*.43,w*.69,h*1.37,.68)
   for(let j=0;j<4;j++)moonShade(x+1.66*cos(j*2.4),z+1.66*sin(j*2.4),h*.78,2.6,2.8,.4)
@@ -343,13 +374,31 @@ function tree(x,z,w,maple=false){
     }
   }
 }
+const rockPose=new T.Object3D(),rockPoint=new T.Vector3()
+function rockReach(w,h,d,rz,ry,rx){
+  rockPose.scale.set(w,h,d);rockPose.rotation.set(rx,ry,rz,'YXZ');rockPose.updateMatrix()
+  const points=stoneGeo.attributes.position,lift=h*.21-.12
+  let radius=0,height=0
+  for(let i=0;i<points.count;i++){
+    rockPoint.fromBufferAttribute(points,i).applyMatrix4(rockPose.matrix)
+    const y=rockPoint.y+lift
+    height=Math.max(height,y)
+    if(y>.05&&y<2.2)radius=Math.max(radius,hypot(rockPoint.x,rockPoint.z))
+  }
+  return {radius,height}
+}
 function rock(x,z,w,h){
   // Reserve a full paving width for both approaches to each bridge.
   if(abs(abs(x)-52)<3.5)x+=Math.sign(x)*7
   if(abs(abs(z)-52)<3.5)z-=Math.sign(z)*7
-  if(reserved(x,z))x=Math.sign(x||1)*142
-  put(stoneGeo,7,0x545653,x,h*.21-.12,z,w,h,w*(.67+rand()*.51),rand()*.7,rand()*PI,rand()*.42)
-  if(h>.68)block(x,z,w*.385)
+  if(reserved(x,z)||crowded(x,z,w*.5))x=Math.sign(x||1)*142
+  const d=w*(.67+rand()*.51),rz=rand()*.7,ry=rand()*PI,rx=rand()*.42
+  // Collide with the stone's real outline. Tilted boulders reach well past
+  // their nominal width, and only pebbles under knee height can be crossed.
+  const top=rockReach(w,h,d,rz,ry,rx)
+  if(touchesRoad(x,z,top.radius+.24))return
+  put(stoneGeo,7,0x545653,x,h*.21-.12,z,w,h,d,rz,ry,rx)
+  if(top.height>.3)block(x,z,Math.max(.1,top.radius-.12))
   else shadow(x,z,w,.36)
 }
 function tuft(x,z,s){
@@ -425,8 +474,9 @@ function scatter(){
 function landscape(){
   for(const [z,d] of [[-71,186],[99,130]])box(0,-.17,z,330,.34,d,0x35372a,0)
   box(0,-.124,28,330,.17,12.1,0x163538,8)
+  // End the central approach at the temple steps.
   for(let i=-69;i<=69;i++){
-    if(i<=22||i>=34)road(0,i)
+    if(i>=-60&&!waterLine(i))road(0,i)
     for(let a of [-52,52]){
       if(abs(i)<53){
         if(abs(i)>2)road(i,a,true)
@@ -436,24 +486,24 @@ function landscape(){
     }
   }
   for(let a of [-100,-52,52,100]){
-    for(let i=22;i<=34;i++)box(a,.03,i,3.76,.16,.972,oak,3)
+    for(let i=22;i<=34;i++)box(a,.03,i,sideBridgeEdge*2,.16,.972,oak,3)
     for(let i of [-1,1]){
-      box(a+i*1.91,.73,28,.18,.15,13,red)
+      box(a+i*sideBridgeEdge,.73,28,.18,.15,13,red)
       for(let b=22;b<=34;b+=2){
-        box(a+i*1.91,.42,b,.22,.96,.22,oak,2)
-        rod(a+i*1.91,.91,b,.25,.12,gold)
-        block(a+i*1.91,b,.12)
+        box(a+i*sideBridgeEdge,.42,b,.22,.96,.22,oak,2)
+        rod(a+i*sideBridgeEdge,.91,b,.25,.12,gold)
+        block(a+i*sideBridgeEdge,b,.12)
       }
     }
   }
   bridge()
-  gate(0,51,1.52,true)
+  gate(0,EXIT,1.52,true)
   gate(0,38,1.08,true)
   gate(0,14,1.2,true)
   for(let i=0;i<10;i++)gate(0,-9-i*3.5,1.13,i%3===0)
   gate(0,-47,1.59,true)
   for(let i of [-1,1]){
-    for(let z of [58.5,53.6,46,36,18,8,-5,-26,-44,-49])toro(i*2.48,z,z===58.5?1.06:.88)
+    for(let z of [59.5,54.6,46,36,18,8,-5,-28.25,-44,-49])toro(i*2.48,z,z===59.5?1.06:.88)
     for(let j=7;j<=49;j+=7){
       toro(i*j,j%2?2.43:-2.43,.95)
       toro(i*54.48,-j,.88)

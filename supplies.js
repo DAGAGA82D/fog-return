@@ -1,4 +1,4 @@
-const bag=toolsInfo.map(()=>0),effects=toolsInfo.map(()=>0),supplies=[]
+const bag=toolsInfo.map(()=>0),effects=toolsInfo.map(()=>0)
 function modelOf(kind){
   const body=new T.Group()
   const color=toolsInfo[kind].color
@@ -31,7 +31,6 @@ function modelOf(kind){
     mount(body,brassRosette,metal,0,-.109,.162).scale.setScalar(.265)
   }
   glow(0,0,-.07,color,1.93,.87,body)
-  body.userData.kind=kind
   return body
 }
 const supplySites=[
@@ -40,66 +39,56 @@ const supplySites=[
   ...[-1,1].map(s=>[[s*52,38],[s*52,14],[s*52,-22],[s*52,-41],[s*73,0],[s*52,65],[s*52,-68],[s*68,-52]]),
   ...[-1,1].map(s=>[[s*100,-75],[s*100,-23],[s*100,18],[s*100,63],[s*86,96],[s*27,96],[s*32,-96],[s*84,-96],[s*69,52]])
 ].flat().filter(([x,z])=>free(x,z))
-// Only five slots live in the world. Two models of each kind leave one in
-// reserve, keeping all three tools obtainable without allocating on pickup.
-const supplyModels=toolsInfo.flatMap((_,i)=>{
-  const model=modelOf(i)
-  const copies=Math.ceil(supplyRules.count/toolsInfo.length)
-  return Array.from({length:copies},(_,j)=>j?model.clone():model)
+// Each tool owns one world slot. Picking it up moves that same model.
+const supplies=toolsInfo.map((_,kind)=>{
+  const item=new T.Group()
+  item.userData.kind=kind
+  item.add(modelOf(kind))
+  item.visible=false
+  S.add(item)
+  return item
 })
-const chooseSupply=options=>options[Math.floor(Math.random()*options.length)]
-for(let j=0;j<supplyRules.count;j++){
-  const a=new T.Group()
-  a.visible=false
-  S.add(a);supplies.push(a)
-}
 function supplyPoint(starting){
   const open=supplySites.filter(([a,b])=>
     (a-playerPos.x)**2+(b-playerPos.z)**2>=supplyRules.spacing**2&&
     supplies.every(other=>!other.visible||(a-other.position.x)**2+(b-other.position.z)**2>=supplyRules.spacing**2))
-  if(starting)return chooseSupply(open)
+  if(starting)return pick(open)
   // Use this frame's yaw before the camera turns, also keeping reflections
   // out of view. Near the map edge we can spawn beyond draw range instead.
   const behind=open.filter(([a,b])=>(a-playerPos.x)*sin(yaw)+(b-playerPos.z)*cos(yaw)>10)
-  return chooseSupply(behind.length?behind:open.filter(([a,b])=>(a-playerPos.x)**2+(b-playerPos.z)**2>(supplyRules.range+16)**2))
+  return pick(behind.length?behind:open.filter(([a,b])=>(a-playerPos.x)**2+(b-playerPos.z)**2>(supplyRules.range+16)**2))
 }
 function placeSupply(item,starting=false){
-  item.clear()
-  const entry=starting&&item===supplies[0]
+  const entry=starting&&item.userData.kind===MIRROR
   const [x,z]=entry?[(Math.random()-.5)*2,54+Math.random()*4]:supplyPoint(starting)
-  const model=entry?supplyModels[0]:chooseSupply(supplyModels.filter(m=>!m.parent))
-  item.userData.kind=model.userData.kind
-  item.add(model)
   item.position.set(x,1.27,z)
   item.visible=true
-  model.visible=item.position.distanceToSquared(playerPos)<supplyRules.range**2
+  item.children[0].visible=item.position.distanceToSquared(playerPos)<supplyRules.range**2
 }
 function scatterSupplies(){
   bag.fill(0);effects.fill(0)
   clearNotice()
-  for(const item of supplies){item.visible=false;item.clear()}
+  for(const item of supplies)item.visible=false
   for(const item of supplies)placeSupply(item,true)
 }
 function useSupply(i){
   const info=toolsInfo[i]
-  if(!bag[i])return note('尚未拾取'+info.name)
-  if(i===BELL&&!haunted())return note('女鬼尚未現身，先留著鎮魂鈴')
-  if(i===MIRROR&&sealCount===3)return note('已集齊三枚封印，返回山門')
+  if(!bag[i]){cue('deny');return note('尚未拾取'+info.name)}
+  if(i===MIRROR&&sealCount===3){cue('deny');return note('已集齊三枚封印，返回山門')}
   const refresh=effects[i]>0
   bag[i]--
   effects[i]=info.duration
   if(i===MIRROR){mapState();$('map').hidden=false}
   if(refresh)note(info.name+'　效果時間已重設為 '+info.duration+' 秒')
   else note(i===MIRROR?'尋印鏡已開啟　金色菱形為剩餘封印':info.name+'　'+info.effect+'　'+info.duration+' 秒')
-  sound([649,987,349][i],1.68,.074,[987,987,698][i])
-  if(i===BELL)sound(1479,2.4,.04)
+  sfx(info.sound,.5)
 }
 function takeSupply(item){
   const i=item.userData.kind, info=toolsInfo[i]
   item.visible=false
   bag[i]++
   placeSupply(item)
-  sound(586,.55,.068,880)
+  sfx('pickup',.45)
   note('拾得'+info.name+'　按 '+(i+1)+' '+info.effect)
 }
 function nearestSupply(){

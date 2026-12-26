@@ -361,9 +361,10 @@ function refreshReflection(t){
   const viewMoved=(C.position.x-reflected.position.x)**2+(C.position.z-reflected.position.z)**2>.19**2
     ||abs(C.position.y+reflected.position.y-.08)>.065
     ||abs(C.rotation.x+reflected.rotation.x)>.012||abs(C.rotation.y-reflected.rotation.y)>.012
-  const force=redraw||viewMoved||scare>0||pickupTime>0
+  if(!reflectOn)return false
+  const force=redraw||(viewMoved&&reflectFollow)||scare>0||pickupTime>0
   if(!force&&t+.0001<nextReflection)return false
-  const step=1/30
+  const step=reflectStep
   nextReflection=force||t-nextReflection>step?t+step:nextReflection+step
   return true
 }
@@ -371,6 +372,7 @@ function drawWorld(t){
   S.updateMatrixWorld()
   updateLights(t)
   const reflect=R.setRenderTarget&&refreshReflection(t)
+  if(!reflectOn)common.reflection.value=null
   if(reflect){
     reflected.copy(C,false)
     reflected.layers.disable(MAIN_VIEW_ONLY)

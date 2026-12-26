@@ -71,48 +71,113 @@ const detour=(()=>{
   return {move,plan,clear(){route.length=delay=0}}
 })()
 
-const hunt={state:'dormant',x:0,z:0,age:0,contact:0,stride:0,breath:0}
+const hunt={flashRolled:false,state:'dormant',pursuing:false,wait:0,x:0,z:0,age:0,stride:0,breath:0}
+const surge={warning:0,sprint:0,cooldown:0}
+function cancelRush(){
+  surge.warning=surge.sprint=0
+}
+function updateRush(dt,d,visible){
+  surge.cooldown=Math.max(0,surge.cooldown-dt)
+  if(!visible)return cancelRush()
+  if(surge.sprint){
+    surge.sprint=Math.max(0,surge.sprint-dt)
+  }else if(surge.warning){
+    surge.warning=Math.max(0,surge.warning-dt)
+    if(!surge.warning){
+      surge.sprint=rush.duration
+      field?.spirit('breath',.74,1.25)
+    }
+  }else if(!surge.cooldown&&d>=rush.min&&d<=rush.max){
+    surge.warning=rush.warning
+    surge.cooldown=rush.cooldown+Math.random()*5
+    field?.spirit('whisper',.86,.68)
+    hunt.breath=4
+  }
+}
 function resetHunt(){
+  cancelRush()
+  surge.cooldown=0
   detour.clear();resetMotion()
+  hunt.flashRolled=false
   hunt.state='dormant'
-  hunt.age=hunt.contact=hunt.stride=hunt.breath=0
+  hunt.pursuing=false
+  hunt.wait=hunt.age=hunt.stride=hunt.breath=0
 }
 function remember(state){
   hunt.x=playerPos.x;hunt.z=playerPos.z;hunt.age=0;hunt.state=state
 }
-function awaken(){
-  // Prefer a clear approach. Keep a few alternatives for enclosed shrines,
-  // testing their actual routes only if every direct approach is blocked.
-  const alternatives=[]
+function scheduleHaunt([min,max]=pursuit.returnDelay){
   resetHunt()
+  ghost.visible=false
+  hunt.state='absent'
+  hunt.wait=min+Math.random()*(max-min)
+}
+function awaken(){
+  // Sample the full circle, then sweep by the golden angle so a blocked
+  // first choice still gives both sides of a narrow path a chance.
+  const start=yaw+Math.random()*TAU,alternatives=[]
   function appear(x,z){
-    remember('search')
-    ghostPos.set(x,groundY(x,z),z);ghost.visible=true
+    clearOmen()
+    omen.wait=Math.max(omen.wait,5)
+    hunt.state='roam'
+    hunt.x=x;hunt.z=z
+    ghostPos.set(x,groundY(x,z),z)
+    ghost.rotation.set(0,Math.atan2(playerPos.x-x,playerPos.z-z),0)
+    ghost.visible=true
+    pose(time,hypot(playerPos.x-x,playerPos.z-z))
   }
-  for(let r=pursuit.spawnDistance;r>=9;r-=3)for(let i=0;i<29;i++){
-    const angle=yaw+(i%2?1:-1)*Math.ceil(i/2)*.11
+  for(let i=0;i<48;i++){
+    const angle=start+i*PI*(3-Math.sqrt(5))
+    const r=pursuit.spawnMin+Math.random()*(pursuit.spawnMax-pursuit.spawnMin)
     const x=playerPos.x+sin(angle)*r,z=playerPos.z+cos(angle)*r
     if(!free(x,z))continue
     if(clearPath(x,z,playerPos.x,playerPos.z))return appear(x,z)
-    if(i%4===0)alternatives.push([x,z])
+    if(alternatives.length<8)alternatives.push([x,z])
   }
   for(const [x,z] of alternatives){
     if(detour.plan(x,z,playerPos.x,playerPos.z))return appear(x,z)
   }
-  hunt.state='absent';hunt.age=0;ghost.visible=false
+  scheduleHaunt()
 }
-function hearStep(running){
-  if(!haunted()||effects[BELL]>0||hunt.state==='absent')return
-  const range=running?24:8
-  if((playerPos.x-ghostPos.x)**2+(playerPos.z-ghostPos.z)**2<=range*range)remember('search')
+const ghostSeesPlayer=()=>clearPath(ghostPos.x,ghostPos.z,playerPos.x,playerPos.z)
+// The red edge on screen grows as she closes in. Every reset clears it here.
+function clearDanger(){$('veil').style.removeProperty('--danger')}
+// Walls block contact. Neither looking at her nor ringing the bell does.
+function caughtOutside(){
+  return ghost.visible&&!cover.spot&&
+    (ghostPos.x-playerPos.x)**2+(ghostPos.z-playerPos.z)**2<=pursuit.captureDistance**2&&
+    ghostSeesPlayer()
+}
+// Player forward is -Z, the model faces +Z. Test both sight cones and
+// the height of her eyes, so turning away or staring at the ground works
+// before contact. Once locked on, looking away cannot end the pursuit.
+function meetsGaze(dx,dz,d){
+  if(!d||d>pursuit.gazeRange)return false
+  const dy=ghostPos.y+1.735-playerPos.y
+  const facing=(-dx*sin(yaw)-dz*cos(yaw))*cos(pitch)+dy*sin(pitch)
+  const direction=ghost.rotation.y+apparition.bone.Head.rotation.y
+  return facing>=hypot(d,dy)*pursuit.playerGaze&&
+    -dx*sin(direction)-dz*cos(direction)>=d*pursuit.ghostGaze
 }
 function investigate(dt,d,visible){
-  hunt.age+=dt
-  if(visible&&d<30)remember(d<14?'chase':'stalk')
-  else if(hunt.state==='chase'||hunt.state==='stalk')hunt.state='search'
-  if(hunt.age>12){
-    ghost.visible=false;hunt.state='absent';hunt.age=hunt.contact=0
+  // Breaking line of sight interrupts a sprint, but not the hunt.
+  if(hunt.pursuing)remember(visible?(d<14?'chase':'stalk'):'search')
+  else if((hunt.age+=dt)>12){
+    scheduleHaunt()
     return 0
+  }
+  if(hunt.state==='roam'){
+    if(hypot(ghostPos.x-hunt.x,ghostPos.z-hunt.z)<.4){
+      if(visible&&d<6)return 0
+      const angle=Math.random()*TAU
+      for(let i=0;i<8;i++){
+        const x=ghostPos.x+sin(angle+i)*4,z=ghostPos.z+cos(angle+i)*4
+        if(hypot(playerPos.x-x,playerPos.z-z)>5&&clearPath(ghostPos.x,ghostPos.z,x,z)){
+          hunt.x=x;hunt.z=z;break
+        }
+      }
+    }
+    return detour.move(hunt.x,hunt.z,.75,dt)
   }
   if(hunt.state==='search'&&hypot(ghostPos.x-hunt.x,ghostPos.z-hunt.z)<.4){
     hunt.state='patrol'
@@ -122,61 +187,69 @@ function investigate(dt,d,visible){
       if(free(x,z)){hunt.x=x;hunt.z=z;break}
     }
   }
-  if(visible&&d<.75)return 0
-  const speed=hunt.state==='patrol'?1.25:hunt.state==='stalk'?pursuitSpeed(d,Math.max(1,sealCount))*.85:pursuitSpeed(d,Math.max(1,sealCount))
+  if(surge.sprint)return detour.move(hunt.x,hunt.z,rush.speed,dt)
+  // She chases at least at the one-seal pace, a little slower while stalking from afar.
+  const chaseSpeed=pursuitSpeed(d,Math.max(1,sealCount))
+  const speed=hunt.state==='patrol'?1.25:hunt.state==='stalk'?chaseSpeed*.85:chaseSpeed
   return detour.move(hunt.x,hunt.z,speed,dt)
 }
 function chase(dt){
   if(!haunted())return ''
   const inspecting=inspectCover(dt)
   if(scare)return ''
-  if(effects[BELL]>0){
-    hunt.contact=0
-    $('veil').style.removeProperty('--danger')
-    return '鈴聲未歇，她無法靠近。'
-  }
+  if(hunt.state==='dormant')scheduleHaunt(pursuit.firstDelay)
   if(hunt.state==='absent'){
-    if(!cover.spot&&(hunt.age+=dt)>4)awaken()
+    if(!cover.spot&&(hunt.wait-=dt)<=0)awaken()
     return ''
   }
-  if(hunt.state==='dormant'){remember('search');ghost.visible=true}
   const dx=ghostPos.x-playerPos.x,dz=ghostPos.z-playerPos.z,d=hypot(dx,dz)
-  const visible=!cover.spot&&clearPath(ghostPos.x,ghostPos.z,playerPos.x,playerPos.z)
-  const seen=visible&&(-dx*sin(yaw)-dz*cos(yaw))>d*pursuit.stopDot&&abs(pitch)<pursuit.stopPitch
-  const fromX=ghostPos.x,fromZ=ghostPos.z
-  let travel=0
-  if(inspecting)ghost.rotation.set(0,Math.atan2(-dx,-dz),0)
-  else if(seen)remember('watched')
-  else{
-    if(hunt.state==='watched')hunt.state='search'
-    travel=investigate(dt,d,visible)
-    hunt.stride+=travel
+  const visible=!cover.spot&&ghostSeesPlayer()
+  if(caughtOutside()){startCapture();return ''}
+  if(!hunt.pursuing&&visible&&meetsGaze(dx,dz,d)){
+    hunt.pursuing=true
+    beat=1
+    clearOmen()
+    note('你和她對上眼了！快躲進木櫃！')
   }
-  if(!ghost.visible){$('veil').style.removeProperty('--danger');return ''}
+  updateRush(dt,d,visible&&hunt.pursuing)
+  const fromX=ghostPos.x,fromZ=ghostPos.z
+  const travel=inspecting?0:investigate(dt,d,visible)
+  hunt.stride+=travel
+  if(caughtOutside()){startCapture();return ''}
+  if(!ghost.visible){clearDanger();return ''}
   // When she loses the player, turn with the route rather than staring
   // through cover. Interpolate the shortest arc across the angle boundary.
-  if(visible)ghost.rotation.set(0,Math.atan2(-dx,-dz),0)
+  if(visible||inspecting)ghost.rotation.set(0,Math.atan2(-dx,-dz),0)
   else if(travel>0){
     const heading=Math.atan2(ghostPos.x-fromX,ghostPos.z-fromZ)-ghost.rotation.y
     ghost.rotation.y+=Math.atan2(sin(heading),cos(heading))*(1-Math.exp(-dt*9))
   }
   ghostPos.y=groundY(ghostPos.x,ghostPos.z)+.018*sin(time*2)
-  pose(time,d,seen,false,dt,travel)
-  ghostSounds(dt,d,visible,seen)
+  if(!hunt.flashRolled&&!cover.spot&&hypot(ghostPos.x-playerPos.x,ghostPos.z-playerPos.z)<=pursuit.flashDistance&&
+     ghostSeesPlayer())tryFaceFlash()
+  pose(time,d,dt,travel)
+  ghostSounds(dt,d,visible)
   if(d<9)$('veil').style.setProperty('--danger','rgba(170,0,0,'+((1-d/9)*(visible?1:.35))+')')
-  else $('veil').style.removeProperty('--danger')
-  hunt.contact=!seen&&visible&&d<pursuit.captureDistance?hunt.contact+dt:0
-  if(hunt.contact>=.24){
-    startCapture()
-  }
-  if(d>=13)return ''
-  if(seen)return '她停下了。'
-  return visible?'她在靠近。回頭看她！':'她在附近搜尋。放輕腳步。'
+  else clearDanger()
+  if(!hunt.pursuing)return visible&&d<14?'別和她對上眼。':''
+  if(surge.warning)return '她要撲過來了！快找木櫃！'
+  if(surge.sprint)return '她衝過來了！靠近木櫃按 F 躲藏！'
+  if(d>=13)return '她還在追你，找木櫃躲起來。'
+  return visible?'她在靠近，快躲進木櫃！':'她還在追你，快找木櫃！'
 }
 
+function tryFaceFlash(){
+  // A miss also consumes this encounter's roll, including on contact.
+  if(hunt.flashRolled)return
+  hunt.flashRolled=true
+  if(Math.random()<pursuit.flashChance)flashFace()
+}
 function startCapture(){
+  cancelRush()
+  hunt.pursuing=false
+  field?.stopHeartbeat()
   $('stamina').hidden=true
-  sound(684,.84,.122,54);sound(89,.98,.165,33)
+  tryFaceFlash()
   scare=.001
   clearNotice()
   $('pack').hidden=true

@@ -1,8 +1,8 @@
 const lungs={energy:100,delay:0,exhausted:false,pant:0}
-const cover={spot:null,exit:new T.Vector3(),cooldown:0,checking:false,noise:0,elapsed:0,noticed:false,safe:false}
+const cover={spot:null,exit:new T.Vector3(),cooldown:0,checking:false,elapsed:0,noticed:false,safe:false}
 function resetSurvival(){
   lungs.energy=100;lungs.delay=lungs.pant=0;lungs.exhausted=false
-  cover.spot=null;cover.cooldown=cover.noise=cover.elapsed=0
+  cover.spot=null;cover.cooldown=cover.elapsed=0
   cover.checking=cover.safe=cover.noticed=false
   $('inspection').hidden=$('stamina').hidden=$('shroud').hidden=true
 }
@@ -23,6 +23,12 @@ function breathe(dt,cost,moving=false){
   }
 }
 
+// She notices if she can see the player, or if she is close enough to hear the door.
+function wouldNotice(){
+  if(!ghost.visible)return false
+  const d2=(ghostPos.x-playerPos.x)**2+(ghostPos.z-playerPos.z)**2
+  return d2<inspection.hearing**2||d2<inspection.range**2&&ghostSeesPlayer()
+}
 function toggleCover(){
   if(cover.spot){
     playerPos.copy(cover.exit)
@@ -30,29 +36,33 @@ function toggleCover(){
     cover.checking=cover.noticed=false
     $('inspection').hidden=$('shroud').hidden=true
     clearNotice()
-    sound(105,.19,.055,55)
+    sfx('cabinet-out',.45)
     return
   }
   const spot=nearestShelter()
-  if(!spot||cover.cooldown>0)return
-  const d2=(ghostPos.x-playerPos.x)**2+(ghostPos.z-playerPos.z)**2
-  const noticed=ghost.visible&&effects[BELL]<=0&&d2<inspection.range**2&&
-    clearPath(ghostPos.x,ghostPos.z,playerPos.x,playerPos.z)
-  if(noticed&&d2<pursuit.captureDistance**2)return note('她已經伸手了，快回頭！')
+  if(!spot||cover.cooldown>0)return cue('deny')
+  const noticed=wouldNotice()
+  hunt.pursuing=false
+  cancelRush()
+  hideFace()
+  field?.stopHeartbeat()
   cover.spot=spot;cover.exit.copy(playerPos)
   cover.noticed=noticed;cover.checking=cover.safe=false
-  cover.noise=cover.elapsed=0
-  hunt.contact=0
+  cover.elapsed=0
   if(noticed){detour.clear();remember('search')}
+  // Unseen, the cabinet works. She loses the trail and searches the road instead.
+  else if(ghost.visible)leaveSearch()
   clearNotice();clearOmen()
+  if(noticed)note('她看到你進櫃了，等她離開再出去。')
+  else if(ghost.visible)note('她沒看到你躲進木櫃，會到別處搜尋。')
   $('map').hidden=true;$('shroud').hidden=false
   playerPos.set(spot.x,1.225,spot.z)
   yaw=spot.yaw;pitch=0
-  sound(128,.29,.086,44)
+  sfx('cabinet-in',.45)
 }
 function leaveSearch(){
   cover.safe=true;cover.checking=cover.noticed=false
-  hunt.state='patrol';hunt.age=6;hunt.contact=0
+  hunt.state='patrol';hunt.age=6
   detour.clear()
   // Move along an open stretch of the road, away from the cabinet.
   const s=cover.spot
@@ -66,41 +76,29 @@ function leaveSearch(){
 }
 function inspectCover(dt){
   if(!cover.spot||cover.safe||!ghost.visible)return false
-  if(effects[BELL]>0){
-    if(cover.checking||cover.noticed)leaveSearch()
-    return false
-  }
   if(!cover.checking){
     const dx=ghostPos.x-cover.exit.x,dz=ghostPos.z-cover.exit.z
     const near=dx*dx+dz*dz<(cover.noticed?1.15:1.7)**2
     if(!near||!clearPath(ghostPos.x,ghostPos.z,cover.exit.x,cover.exit.z))return false
     cover.checking=true
     hunt.state='inspect'
-    sound(109,.43,.14,48)
+    sfx('knock',.6)
     field?.spirit('wood',.32,.54)
   }
   const before=cover.elapsed
-  cover.elapsed+=dt
+  cover.elapsed+=dt*(keys.Space&&lungs.energy>0?1.5:1)
   if(before<.74&&cover.elapsed>=.74)field?.spirit('wood',.21,.7)
   if(before<1.21&&cover.elapsed>=1.21)field?.spirit('whisper',.3,1.24)
-  if(!keys.Space||lungs.energy<=0)cover.noise+=dt
-  if(cover.noise>=inspection.noiseLimit){
-    // Return to the free entrance before the close-up so the cabinet
-    // never clips through the attack camera.
-    toggleCover()
-    yaw=Math.atan2(playerPos.x-ghostPos.x,playerPos.z-ghostPos.z)
-    startCapture()
-  }else if(cover.elapsed>=inspection.duration)leaveSearch()
+  if(cover.elapsed>=inspection.duration)leaveSearch()
   return true
 }
 function hiddenHint(){
-  if(effects[BELL]>0)return '鎮魂鈴仍在響　[ F ] 離開'
   if(cover.checking){
-    if(!lungs.energy)return '體力耗盡！　[ F ] 逃離　或　[ 2 ] 鎮魂鈴'
-    return keys.Space?'繼續屏息，等她離開…':'她在櫃外！　按住空白鍵屏息'
+    return keys.Space&&lungs.energy>0?'正在屏息，等她離開再出去':'她正在搜查木櫃，留在裡面就安全。按住空白鍵屏息可縮短搜查。'
   }
-  if(!ghost.visible)return '外面很安靜　[ F ] 離開木櫃'
-  if(cover.safe)return '她還沒走遠，再等等　[ F ] 離開'
-  if(cover.noticed)return '她看見你了，準備按住空白鍵屏息　[ F ] 離開'
-  return '她還在找你　[ F ] 離開木櫃'
+  if(!ghost.visible)return '她已經離開了　[ F ] 離開木櫃'
+  if(cover.safe&&!cover.elapsed)return '她沒看到你，正在別處搜尋。等她走遠再出去　[ F ] 離開木櫃'
+  if(cover.safe)return '她放棄搜查了，但還在附近。等她走遠再出去　[ F ] 離開木櫃'
+  if(cover.noticed)return '她看到你躲進來了，會來搜查。準備按住空白鍵　[ F ] 離開木櫃'
+  return '她在附近，但不知道你在這裡　[ F ] 離開木櫃'
 }

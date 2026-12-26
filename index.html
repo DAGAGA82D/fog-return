@@ -8,6 +8,11 @@
 *{box-sizing:border-box}
 body{margin:0;background:#03090c;color:#f1ead8;font:17px "Songti TC","Noto Serif TC","PMingLiU",serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 canvas,#veil,#menu{position:absolute;inset:0}
+#lastSight{position:fixed;inset:0;pointer-events:none;z-index:90;background:radial-gradient(ellipse at 50% 45%,transparent 18%,#30050666 58%,#060002ed 94%)}
+#lastSight:after{content:"";position:absolute;inset:0;background:#020103;opacity:var(--blind,0)}
+#faceFlash{position:fixed;inset:0;background:#010102;pointer-events:none;z-index:100}
+#faceFlash svg{position:absolute;inset:0;margin:auto;width:100vmin;height:100vmin;filter:contrast(1.24) saturate(.55)}
+#faceFlash:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 49vmin 50vmin at center,transparent 52%,#010102 100%)}
 #veil{pointer-events:none;background:radial-gradient(ellipse at 52% 46%,transparent 36%,#02060b55 78%,#010305cf 109%);box-shadow:inset 0 0 15vw var(--danger,transparent),inset 0 0 18vw var(--sigil,transparent)}
 #menu{padding:0 8.6vw;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;background:linear-gradient(90deg,#02070bed 0%,#03080d87 29%,transparent 65%),linear-gradient(0deg,#010405cc,transparent 23%)}
 .wordmark{display:flex;align-items:flex-end;gap:1.2vw}
@@ -93,9 +98,22 @@ body:has(#map:not([hidden])) #pickup{left:24%;font-size:14px}
 @media(max-width:940px){#status{top:3%}#stamina{font-size:12px}#inspection{bottom:26%}}
 @media(max-height:550px){#notice{top:4%;left:33%}#inspection{bottom:28%}}
 #story{white-space:pre-line;max-width:48em;letter-spacing:.1em}
+#debug{position:fixed;top:8px;right:8px;z-index:99;margin:0;padding:8px 11px;max-width:min(560px,96vw);pointer-events:none;white-space:pre-wrap;font:12px/1.55 ui-monospace,Menlo,Consolas,monospace;letter-spacing:0;color:#d8f3ff;background:#02080dd9;border:1px solid #2b5566;border-radius:4px;text-shadow:none}
+#gpu{max-width:40em;margin:0 0 3.4vh;padding:.75em 1.1em;border-left:3px solid #c23a22;background:#1a0705c4;font-size:14px;letter-spacing:.06em;line-height:1.8;color:#ffd9c9;text-shadow:none}
 #chapters{margin:0 0 1.8em;color:#e0bb84;font-size:14px;letter-spacing:.2em}
 #chapters:empty{display:none}
 #menu small{letter-spacing:.035em}
+/* Let the controls follow the button when the GPU warning takes extra rows. */
+#menu:has(#gpu:not([hidden])){
+  justify-content:flex-start;overflow-y:auto;padding-block:4vh
+}
+#menu:has(#gpu:not([hidden]))>*{flex-shrink:0}
+#menu:has(#gpu:not([hidden])) .wordmark{margin-top:auto}
+#menu:has(#gpu:not([hidden])) small{position:static;margin-top:auto;padding-top:2.5vh}
+@media(max-height:650px){
+  #menu:has(#gpu:not([hidden])) #story{margin:2vh 0;line-height:1.7}
+  #gpu{margin-bottom:2vh;line-height:1.5}
+}
 #folio{position:fixed;inset:0;z-index:5;background:radial-gradient(ellipse,#090f18a8,#030609eb);padding:4vh 4vw;overflow:auto}
 #folio:not([hidden]){display:flex}
 body:has(#folio:not([hidden])) :is(#hud,#pack,#controls,#notice,#pickup,#hint,#status,#inspection){visibility:hidden}
@@ -138,6 +156,20 @@ body:has(#folio:not([hidden])) :is(#hud,#pack,#controls,#notice,#pickup,#hint,#s
 #folio .lightboard button.lit{background:radial-gradient(#ad5823,#562516);color:#fff5d3}
 .lightboard .lit i{background:radial-gradient(circle at 40% 65%,#fffde3 17%,#ffcc64 55%,#ff8a21);border-color:#fff5a6;box-shadow:0 0 13px #ff9c28}
 #folio .lightboard :is(button:hover,button:focus-visible,button.suggested){outline:2px solid #ffedaf;outline-offset:-3px}
+body:has(#crosshair:not([hidden])){cursor:none}
+#crosshair::before,#crosshair::after{content:"";position:absolute;inset:-6px 2px;background:linear-gradient(#fff4dd 26%,transparent 26% 74%,#fff4dd 74%);filter:drop-shadow(0 0 1px #000)}
+#crosshair::after{transform:rotate(90deg)}
+#crosshair{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff4dde0;box-shadow:0 0 0 1px #0009,0 0 5px #000a;pointer-events:none;z-index:1}
+#settings{position:absolute;top:4.5vh;right:4.3vw;color:#efe6d2;font-size:15px;letter-spacing:.12em;text-shadow:0 1px 4px #000}
+#settings summary{cursor:pointer;list-style:none;text-align:right;padding:.4em .2em}
+#settings summary::-webkit-details-marker{display:none}
+#settings summary:before{content:"⚙ ";color:#e0bb84}
+#settings summary:hover,#settings summary:focus-visible{color:#ffdeab}
+.knobs{display:grid;grid-template-columns:auto minmax(130px,13vw) 3.6em;gap:.75em 1em;align-items:center;margin-top:.5em;padding:1.1em 1.3em;background:#040b10e0;border-left:2px solid #ba3626;text-shadow:none}
+.knobs input{accent-color:#c2412a;margin:0;cursor:pointer}
+.knobs input[type=checkbox]{justify-self:start;width:17px;height:17px}
+.knobs output{font:14px Georgia,serif;color:#e0bb84;text-align:right}
+@media(max-height:530px){#settings{top:2vh}.knobs{gap:.4em .8em;padding:.7em 1em}}
 .sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media(max-width:700px),(max-height:570px){
   #ledger{grid-template-columns:1fr;min-height:0}
@@ -152,18 +184,22 @@ body:has(#folio:not([hidden])) :is(#hud,#pack,#controls,#notice,#pickup,#hint,#s
 </style>
 </head>
 <body>
-<script src="three.js"></script>
+<script src="three.js" defer></script>
 <svg width="0" height="0" style="position:absolute"><defs>
 <filter id="ink"><feTurbulence type="fractalNoise" baseFrequency=".28" numOctaves="3" result="grain"/><feDisplacementMap in="SourceGraphic" in2="grain" scale="3.5"/></filter>
 </defs></svg>
-<div id="veil"></div><div id="shroud" hidden></div>
+<div id="lastSight" hidden aria-hidden="true"></div>
+<div id="faceFlash" hidden aria-hidden="true">
+  <svg viewBox="412 26 200 200"><image href="ghost-robes.png" width="1024" height="1536"/></svg>
+</div>
+<div id="veil"></div><div id="crosshair" hidden></div><div id="shroud" hidden></div>
 <div id="status"><div id="hud"></div>
 <div id="stamina" hidden><svg viewBox="0 0 24 26" aria-hidden="true"><path d="M12 2v8m0-2-5 6m5-6 5 6M9 6C5 7 1 14 1 21q0 4 5 2l3-2q1-1 1-4V9M15 6c4 1 8 8 8 15q0 4-5 2l-3-2q-1-1-1-4V9"/></svg><b id="breathing">體力</b><i><span id="reserve"></span></i></div>
 </div>
-<div id="inspection" hidden>她正在查看<i><span id="checkFill"></span></i></div><div id="hint"></div><div id="controls"></div>
+<div id="inspection" hidden>她正在搜查木櫃<i><span id="checkFill"></span></i></div><div id="hint"></div><div id="controls"></div>
 <div id="pack" hidden>
 <div id="slot0"><b>1</b><svg viewBox="0 0 26 34"><circle cx="13" cy="11" r="9"/><circle cx="13" cy="11" r="6.5"/><path d="M11 20l1 11h2l1-11M13 7l2 4-2 4-2-4Z"/></svg>尋印鏡<span id="count0"></span><em id="timer0"></em></div>
-<div id="slot1"><b>2</b><svg viewBox="0 0 26 34"><path d="M10 7Q13-2 16 7M3 25q3-4 3-12a7 7 0 0 1 14 0q0 8 3 12ZM6 19h14M10 25q3 8 6 0"/><circle cx="13" cy="14" r="2"/></svg>鎮魂鈴<span id="count1"></span><em id="timer1"></em></div>
+<div id="slot1"><b>2</b><svg viewBox="0 0 26 34"><path d="M10 7Q13-2 16 7M3 25q3-4 3-12a7 7 0 0 1 14 0q0 8 3 12ZM6 19h14M10 25q3 8 6 0"/><circle cx="13" cy="14" r="2"/></svg>加速鈴<span id="count1"></span><em id="timer1"></em></div>
 <div id="slot2"><b>3</b><svg viewBox="0 0 26 34"><path d="M10 4h6v5q7 4 2 9 10 11-5 13Q-2 29 8 18 3 13 10 9ZM8 8h10M8 18h10"/><circle cx="13" cy="24" r="2.5"/></svg>疾風露<span id="count2"></span><em id="timer2"></em></div>
 </div>
 <div id="notice" role="status"></div>
@@ -536,28 +572,45 @@ body:has(#folio:not([hidden])) :is(#hud,#pack,#controls,#notice,#pickup,#hint,#s
 </div>
 <div id="menu">
   <div class="wordmark"><h1 id="title">霧隱</h1><span class="seal">返山</span></div>
-  <p id="story">十二年前，姊姊在霧隱山失蹤。昨夜，我收到她的信。<br>「明天，來朱橋接我。」<br>沿石道往北調查水燈，或取回三枚封印下山。</p>
+  <p id="story">十二年前，姊姊在霧隱山失蹤。昨天晚上，我收到她寄來的信：<br>「明天，來朱橋接我。」<br>往北走到朱橋調查水燈，或找齊三枚封印後從山門下山。</p>
   <div id="chapters"></div>
+  <p id="gpu" hidden>偵測到瀏覽器沒有開啟硬體加速，遊戲會非常卡。<br>Chrome：設定 → 系統 → 開啟「使用圖形加速功能」<br>Edge：設定 → 系統與效能 → 開啟「使用圖形加速」<br>開啟後請重新啟動瀏覽器。</p>
   <button id="go">踏入山門</button>
-  <small>WASD 移動　 滑鼠或方向鍵環視　 Q 調查　 J 手記　 M 地圖　 E 拾取　 1 / 2 / 3 道具<br>Shift 衝刺　 F 躲藏　 空白鍵 屏息　 回頭注視可定住她　 Esc / P 暫停</small>
+  <details id="settings">
+    <summary>設定</summary>
+    <div class="knobs">
+      <label for="set-aim">準心靈敏度</label><input id="set-aim" type="range"><output id="val-aim"></output>
+      <label for="set-crosshair">顯示準心</label><input id="set-crosshair" type="checkbox"><span></span>
+      <label for="set-master">主音量</label><input id="set-master" type="range"><output id="val-master"></output>
+      <label for="set-effects">音效</label><input id="set-effects" type="range"><output id="val-effects"></output>
+      <label for="set-music">配樂</label><input id="set-music" type="range"><output id="val-music"></output>
+      <label for="set-voice">配音</label><input id="set-voice" type="range"><output id="val-voice"></output>
+    </div>
+  </details>
+  <small>WASD 移動　 滑鼠或方向鍵環視　 Q 調查　 J 手記　 M 地圖　 E 拾取　 1 / 2 / 3 道具<br>Shift 衝刺　 F 躲進木櫃　 空白鍵 屏息　 Esc / P 暫停<br>對上眼就會被追，心跳越快她越近。躲進木櫃才能甩掉她，被抓到就會失魂。</small>
 </div>
-<script src="rules.js"></script>
-<script src="setup.js"></script>
-<script src="atmosphere.js"></script>
-<script src="world.js"></script>
-<script src="craft.js"></script>
-<script src="scenery.js"></script>
-<script src="shelters.js"></script>
-<script src="valley.js"></script>
-<script src="haunting.js"></script>
-<script src="supplies.js"></script>
-<script src="weather.js"></script>
-<script src="hud.js"></script>
-<script src="pursuit.js"></script>
-<script src="audio.js"></script>
-<script src="omens.js"></script>
-<script src="survival.js"></script>
-<script src="story.js"></script>
-<script src="folio.js"></script>
-<script src="game.js"></script>
+<script src="rules.js" defer></script>
+<script src="setup.js" defer></script>
+<script src="settings.js" defer></script>
+<script src="atmosphere.js" defer></script>
+<script src="world.js" defer></script>
+<script src="craft.js" defer></script>
+<script src="scenery.js" defer></script>
+<script src="shelters.js" defer></script>
+<script src="valley.js" defer></script>
+<script src="ghost.js" defer></script>
+<script src="haunting.js" defer></script>
+<script src="supplies.js" defer></script>
+<script src="weather.js" defer></script>
+<script src="hud.js" defer></script>
+<script src="pursuit.js" defer></script>
+<script src="audio.js" defer></script>
+<script src="voice.js" defer></script>
+<script src="omens.js" defer></script>
+<script src="survival.js" defer></script>
+<script src="story.js" defer></script>
+<script src="folio.js" defer></script>
+<script src="game.js" defer></script>
+<script src="prewarm.js" defer></script>
+<script src="debug.js" defer></script>
 </body></html>

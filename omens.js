@@ -1,7 +1,10 @@
 // A single depth-tested apparition, with a tattered hem and strands over the
 // face. Reuse the same transparent quad for the entire round.
 const specter=new T.Sprite(new T.SpriteMaterial({
-  map:canvasMap(512,g=>{
+  transparent:true,depthWrite:false
+}))
+apparition.portrait.then(image=>{
+  specter.material.map=canvasMap(512,g=>{
     g.scale(2,2)
     const glow=g.createRadialGradient(126,107,10,126,107,119)
     glow.addColorStop(0,'rgba(198,248,255,.57)')
@@ -25,7 +28,7 @@ const specter=new T.Sprite(new T.SpriteMaterial({
     }
     g.globalCompositeOperation='source-atop'
     g.globalAlpha=.62
-    g.drawImage(cloth.image,78,57,100,179)
+    g.drawImage(image,389,278,246,1150,78,57,100,179)
     g.globalAlpha=1;g.globalCompositeOperation='source-over'
     for(let i=-17;i<=17;i++){
       stroke(i%2?'#16141952':'#46333251',.7,128+i,125,128+1.6*i,193+24*abs(sin(i*2)))
@@ -34,7 +37,7 @@ const specter=new T.Sprite(new T.SpriteMaterial({
     g.fillStyle='#090d15';g.beginPath();g.ellipse(121,49,23,28,-.45,0,TAU);g.fill()
     g.save();g.translate(124,52);g.rotate(-.38)
     g.beginPath();g.ellipse(0,0,16,21,0,0,TAU);g.clip()
-    g.drawImage(porcelain.image,-17,-21,34,42);g.restore()
+    g.drawImage(image,434,37,156,196,-17,-21,34,42);g.restore()
     for(let j=-21;j<=21;j++){
       if(j>-12&&j<11)continue
       const x=120+j
@@ -46,9 +49,10 @@ const specter=new T.Sprite(new T.SpriteMaterial({
     }
     g.globalCompositeOperation='destination-over'
     g.fillStyle=glow;g.fillRect(0,0,256,256)
-  }),transparent:true,depthWrite:false
-}))
-specter.material.map.colorSpace=T.SRGBColorSpace
+  })
+  specter.material.map.colorSpace=T.SRGBColorSpace
+  specter.material.needsUpdate=true
+})
 specter.visible=false;specter.scale.setScalar(2.96);S.add(specter)
 
 const omen={kind:'',last:'',wait:0,t:0,x:0,y:0,z:0,side:1,step:0}
@@ -79,6 +83,7 @@ function startOmen(kind){
   omen.side=Math.random()<.5?-1:1
   omen.step=omen.t=0
   if(kind==='figure'){
+    if(!specter.material.map)return false
     const angles=[.31,.24,.15,.43,.54,.65,.09]
     for(let i=0;i<angles.length*2;i++){
       atAngle(yaw+omen.side*(i%2?1:-1)*angles[i>>1],14-(i>>1),.98)
@@ -105,7 +110,7 @@ function startOmen(kind){
   return true
 }
 function advanceOmen(dt){
-  const unsafe=pickupTime>0||effects[BELL]>0||ghost.visible&&ghostPos.distanceToSquared(playerPos)<14**2
+  const unsafe=hunt.pursuing||pickupTime>0||ghost.visible&&ghostPos.distanceToSquared(playerPos)<14**2
   if(unsafe){
     if(omen.kind)clearOmen()
     omen.wait=Math.max(omen.wait,5)

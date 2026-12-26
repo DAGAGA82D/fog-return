@@ -172,6 +172,7 @@ function paper(x,y,z,size=1){
 }
 function toro(x,z,s=1){
   block(x,z,.36*s)
+  claim(x,z,.49*s)
   moonShade(x,z,.94*s,.43*s,3.1*s,.65)
   moonShade(x,z,1.83*s,1.22*s,.88*s,.8)
   const y=groundY(x,z)
@@ -267,8 +268,11 @@ function gateDetails(x,z,s,ornate){
 const candleHolder=spin([[.001,0],[.112,.001],[.113,.02],[.081,.039],[.056,.04],[.029,.073],[.032,.111],[.091,.135],[.106,.17],[.067,.155],[.001,.143]],18)
 const flame=spin([[.001,0],[.021,.013],[.027,.039],[.022,.067],[.001,.146]],12)
 const altarLedge=weld([[-.023,1.48,.034,1.067],[.009,1.42,.046,1.026],[-.079,1.319,.087,.928],[-.139,1.222,.067,.87]].map(([y,w,h,d])=>cube.clone().scale(w,h,d).translate(0,y,0)))
-function shrine(x,z){
-  if(abs(x)===52||x===0&&z===-56)for(const i of [-1,1])toro(x?x+Math.sign(x)*1.65:i*1.9,x?z+i*2:z,1.12)
+function shrine(x,z,lampAxis){
+  if(lampAxis)for(const side of [-1,1]){
+    if(lampAxis==='x')toro(x+side*1.65,z,1.12)
+    else toro(x,z+side*1.85,1.12)
+  }
   block(x,z,.54)
   box(x,.465,z,.956,.74,.784,0x351710)
   box(x,.131,z,1.34,.176,1.06,granite,7)

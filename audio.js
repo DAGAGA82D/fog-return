@@ -1,19 +1,9 @@
 let audioContext,field
-function sound(frequency,duration,volume,endFrequency=frequency){
-  if(!audioContext?.createOscillator)return
-  const oscillator=audioContext.createOscillator()
-  const envelope=audioContext.createGain()
-  const start=audioContext.currentTime,end=start+duration
-  oscillator.connect(envelope)
-  envelope.connect(audioContext.destination)
-  oscillator.frequency.value=frequency
-  oscillator.frequency.exponentialRampToValueAtTime(endFrequency,end)
-  envelope.gain.value=.0001
-  envelope.gain.exponentialRampToValueAtTime(volume,start+.025)
-  envelope.gain.exponentialRampToValueAtTime(.0001,end)
-  oscillator.start()
-  oscillator.stop(end)
-}
+// Every sound effect is an ElevenLabs recording in audio/sfx/. The page CSP
+// blocks fetch, so each clip streams from a media element into Web Audio,
+// which still handles volume and 3D placement.
+const SFX='audio/sfx/'
+function sfx(name,level=1,rate=1){field?.cue(name,level,rate)}
 
 // Keep Web Audio's listener at the origin, looking down -Z. Rotate sources
 // into camera space so a stationary sound stays put during a quick turn.
@@ -30,48 +20,34 @@ function footing(x,z){
   return (vertical&&z<=96||across&&x<=100)?'stone':'mud'
 }
 
-// Render short mono sound effects once. A filtered noise bed gives the soles,
-// breath and splashes different textures even on the first offline launch.
-function soundBank(ctx){
-  const bank={},rate=24000
-  let seed=231
-  const noise=()=>((seed=seed*16807%2147483647)/1073741824)-1
-  function sample(name,seconds,fn){
-    const buf=ctx.createBuffer(1,Math.round(seconds*rate),rate)
-    const data=buf.getChannelData(0)
-    let low=0,mid=0
-    for(let i=0;i<data.length;i++){
-      const n=noise()
-      low+=.047*(n-low);mid+=.42*(n-mid)
-      data[i]=clamp(fn(i/rate,low,mid-low,n-mid)*Math.min(i/80,1,(data.length-i)/410),-1,1)
-    }
-    bank[name]=buf
-  }
-  const decay=(t,k)=>Math.exp(-t*k)
-  const heel=t=>sin(TAU*(76*t+.9*(1-decay(t,46))))*decay(t,21)
-  sample('wood',.36,(t,l,m)=>heel(t)*.49+(.65*sin(920*t)+.27*sin(1642*t)+m)*decay(t,22))
-  sample('stone',.27,(t,l,m,h)=>.7*heel(t)+(m+.53*h+.41*sin(2280*t))*decay(t,48)+m*decay(abs(t-.103),58)*.61)
-  sample('mud',.32,(t,l,m)=>.4*heel(t)+(3*l+.29*m)*(decay(t,16)+.38*decay(abs(t-.092),24)))
-  sample('water',.48,(t,l,m,h)=>(l+.78*m+.24*h+.1*sin(1650*t+3100*t*t))*(decay(t,9)+.52*decay(abs(t-.13),14)))
-  sample('breath',.64,(t,l,m)=>(l+.3*m)*sin(PI*t/.64)**2)
-  sample('whisper',1.84,(t,l,m,h)=>{
-    const syllable=.8*decay(abs(t-.37),6)+decay(abs(t-1.03),4)
-    const voice=TAU*(248*t-18*t*t)+.28*sin(29*t)
-    return syllable*((m+.29*h)*(.58+.33*sin(voice))+l+.102*sin(voice)+.048*sin(voice*3))
-  })
-  sample('chime',3,t=>(.52*sin(2046*t)+.28*sin(4176*t)+.14*sin(5611*t))*decay(t,1.38))
-  sample('night',4,t=>sin(22410*t+.48*sin(70*t))*Math.max(0,sin(PI*t*8))**5*Math.max(0,sin(PI*t))**2)
-  return bank
-}
 function createSoundField(ctx){
-  const bank=soundBank(ctx),local=new T.Vector3(),voices=new Map()
-  const night=ctx.createBufferSource(),hush=ctx.createGain()
-  night.buffer=bank.night;night.loop=true;night.connect(hush);hush.connect(ctx.destination)
-  hush.gain.value=0;night.start()
+  const out=audioOut(ctx),local=new T.Vector3(),pools=new Map()
+  // Each name keeps a small pool of elements so repeated steps neither refetch
+  // nor cut each other off. An element can feed only one Web Audio source.
+  function voice(name){
+    if(!pools.has(name))pools.set(name,[])
+    const pool=pools.get(name),idle=pool.find(v=>v.el.paused)
+    if(idle)return idle
+    const el=new Audio(SFX+name+'.mp3'),gain=ctx.createGain()
+    el.preload='auto';el.preservesPitch=false
+    ctx.createMediaElementSource(el).connect(gain)
+    const v={el,gain,target:null}
+    el.onended=()=>{gain.disconnect();v.target=null}
+    pool.push(v)
+    return v
+  }
+  const playing=()=>{let n=0;for(const pool of pools.values())for(const v of pool)if(!v.el.paused)n++;return n}
+  // Warm the cache so the first footstep or cue does not wait for the network.
+  for(const name of ['wood','stone','mud','water','breath','paper','whisper','heartbeat','heartbeat-fear','heartbeat-panic','scare','knock'])voice(name)
+  const pulse=ctx.createGain(),air=voice('panic-air')
+  pulse.connect(out);air.el.loop=true
+  const night=voice('night'),hush=ctx.createGain()
+  night.el.loop=true;night.gain.connect(hush);hush.connect(out)
+  hush.gain.value=0;night.el.play()?.catch(()=>{})
   function spatial(){
     const node=ctx.createPanner()
     node.panningModel='HRTF';node.refDistance=3;node.rolloffFactor=.85
-    node.connect(ctx.destination)
+    node.connect(out)
     return node
   }
   const stalker=spatial(),haunt=spatial()
@@ -81,18 +57,18 @@ function createSoundField(ctx){
       node.positionX.value=local.x;node.positionY.value=local.y;node.positionZ.value=local.z
     }else node.setPosition(local.x,local.y,local.z)
   }
-  function play(name,level,rate=1,target=ctx.destination){
-    if(voices.size>=10)return
-    const source=ctx.createBufferSource(),gain=ctx.createGain()
-    source.buffer=bank[name];source.playbackRate.value=rate
-    gain.gain.value=level
-    source.connect(gain);gain.connect(target)
-    voices.set(source,target)
-    source.onended=()=>{voices.delete(source);source.disconnect();gain.disconnect()}
-    source.start()
+  function play(name,level,rate=1,target=out){
+    if(playing()>=12)return
+    const v=voice(name)
+    v.gain.disconnect();v.gain.gain.value=level;v.gain.connect(target);v.target=target
+    v.el.playbackRate=rate;v.el.currentTime=0
+    v.el.play()?.catch(()=>{})
   }
   function stop(target){
-    for(const [source,out] of voices)if(!target||target===out){source.stop();voices.delete(source)}
+    for(const pool of pools.values())for(const v of pool){
+      if(v===night||v.el.paused||target&&v.target!==target)continue
+      v.el.pause();v.el.onended()
+    }
   }
   let nextUpdate=0,quiet=true,pant=0
   function update(dt){
@@ -101,16 +77,17 @@ function createSoundField(ctx){
     if(nextUpdate>0)return
     nextUpdate=1/30
     const danger=ghost.visible&&ghostPos.distanceToSquared(playerPos)<16**2
-    if(danger!==quiet){quiet=danger;hush.gain.setTargetAtTime(quiet?0:.013,ctx.currentTime,.32)}
+    if(danger!==quiet){quiet=danger;hush.gain.setTargetAtTime(quiet?0:.3,ctx.currentTime,.32)}
     if(ghost.visible)locate(stalker,ghostPos.x,ghostPos.y+1.15,ghostPos.z)
     if(omen.kind)locate(haunt,omen.x,omen.y,omen.z)
   }
   return {
     update,
-    gasp(){play('breath',.27,.82)},
+    gasp(){play('breath',.42,.9)},
+    cue(name,level,rate){play(name,level,rate)},
     step(name,running){
-      play(name,running?.28:.19,.94+Math.random()*.13)
-      if(running&&!pant){play('breath',.115,.94);pant=1.15}
+      play(name,running?.42:.3,.94+Math.random()*.13)
+      if(running&&!pant){play('breath',.22,1.02);pant=1.15}
     },
     spirit(name,level,rate){play(name,level,rate,stalker)},
     event(name,level,rate){
@@ -118,26 +95,68 @@ function createSoundField(ctx){
       play(name,level,rate,haunt)
     },
     stopEvent(){stop(haunt)},
+    heartbeat(name,level,rate){play(name,level,rate,pulse)},
+    panicBreath(d){
+      // Leave a fade-out zone so crossing the boundary won't restart each breath.
+      if(d>=panicRange+1){
+        if(!air.el.paused){air.el.pause();air.el.onended()}
+        return
+      }
+      if(air.el.paused){
+        if(d>panicRange)return
+        air.gain.gain.cancelScheduledValues(ctx.currentTime)
+        play('panic-air',0,1,pulse)
+      }
+      const level=Math.min(.36,(panicRange+1-d)*.1)
+      air.gain.gain.setTargetAtTime(level,ctx.currentTime,.08)
+    },
+    stopHeartbeat(){stop(pulse)},
     silence(){
       stop();quiet=true;pant=nextUpdate=0
       hush.gain.setTargetAtTime(0,ctx.currentTime,.08)
     }
   }
 }
+// Short cues for menus, pages, puzzles and refused actions.
+const cues={
+  open(){sfx('paper',.5,1.05)},
+  close(){sfx('paper',.36,.82)},
+  mapOpen(){sfx('paper',.46,.92)},
+  mapClose(){sfx('paper',.34,.76)},
+  pause(){sfx('pause',.32)},
+  resume(){sfx('resume',.32)},
+  choose(){sfx('choose',.42)},
+  back(){sfx('back',.3)},
+  wrong(){sfx('wrong',.45)},
+  reset(){sfx('reset',.34)},
+  hint(){sfx('hint',.34)},
+  hold(){sfx('breath',.34,1.25)},
+  release(){sfx('breath',.28,.8)},
+  deny(){sfx('deny',.36)}
+}
+function cue(kind){cues[kind]?.()}
 function playerStep(running){
   field?.step(footing(playerPos.x,playerPos.z),running)
 }
-function ghostSounds(dt,d,visible,seen){
-  beat-=dt;hunt.breath-=dt
-  if(d<18&&beat<=0){
-    beat=.32+d*.065
-    sound(78,.33,.19*(1-d/20),32)
+function ghostSounds(dt,d,visible){
+  hunt.breath-=dt
+  if(hunt.pursuing){
+    // Integrate cycles rather than resetting a timer whenever speed changes.
+    const proximity=1/(1+d/10)
+    field?.panicBreath(d)
+    beat+=dt*heartbeatBpm(d)/60
+    if(beat>=1){
+      beat-=1
+      // Keep both hits within the shortest interval for each recording.
+      const rate=d<=panicRange?1.4:1+.32*proximity
+      field?.heartbeat(heartbeatClip(d),.42+.43*proximity,rate)
+    }
   }
   if(hunt.stride>=1.24){
     hunt.stride%=1.24
     if(d<29)field?.spirit(footing(ghostPos.x,ghostPos.z),visible?.52:.23,.67+Math.random()*.12)
   }
-  if(hunt.breath<=0&&d<12&&!seen){
+  if(hunt.breath<=0&&d<12){
     hunt.breath=4+Math.random()*5
     field?.spirit('whisper',visible?.48:.2,.8+Math.random()*.16)
   }

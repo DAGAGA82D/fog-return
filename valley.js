@@ -3,6 +3,7 @@ function reserved(x,z){
   const a=abs(x),b=abs(z)
   if(abs(a-100)<4||abs(b-96)<4||abs(a-52)<3.6&&b>50||a<4.5&&z>66)return true
   if(a>69&&(abs(b-52)<4||b<5)||a>86&&b<18)return true
+  if(abs(x+89)<10&&abs(z+16)<5)return true
   if(z<-91&&a<14||b>87&&a>63&&a<89)return true
   return pools.some(pool=>pool.some(([u,v])=>abs(x-u)<3.6&&abs(z-v)<4.5))
 }
@@ -106,10 +107,11 @@ function outerRoads(){
     }
     if(i>69&&i<95)road(0,i)
   }
-  for(let i=-14;i<=14;i++)if(abs(i)>1)road(0,-96+i)
+  for(let i=-7;i<=14;i++)if(abs(i)>1)road(0,-96+i)
   for(let side of [-1,1]){
     for(let j=-90;j<=90;j+=9){
-      if(abs(j)>5&&abs(abs(j)-52)>4&&!waterLine(j))toro(side*102.7,j,.86)
+      // The fox shrine's gate tunnel runs from z 9 to 20 on the east side.
+      if(abs(j)>5&&abs(abs(j)-52)>4&&!waterLine(j)&&!(side>0&&j>0&&j<24))toro(side*102.7,j,.86)
       if(abs(j)>6&&abs(abs(j)-52)>4)toro(j,side*93.44,.82)
     }
     for(let j=60;j<95;j+=8){
@@ -119,8 +121,6 @@ function outerRoads(){
       }
       toro(side*j,2.46,.91)
     }
-    gate(side*100,47,1.3,true)
-    gate(side*52,-77,1.18,true)
     for(let i=0;i<5;i++){
       wayside(side*(66+i*2.72),103)
       paper(side*(66+i*2.72),2.51,103,.68)
@@ -129,10 +129,10 @@ function outerRoads(){
     for(let j of [65,78]){rod(side*j,1.56,103,.15,3.2,red);block(side*j,103,.1)}
     building(side*72,109,1)
     wishRack(side*23,57.28)
-    for(let j=71;j<=89;j+=6)toro(side*2.43,j,.82)
+    // Leave the gates at z 76 and 90 and the south altar at z 83 clear.
+    for(const j of [71,79,87])toro(side*2.43,j,.82)
   }
-  gate(0,76,1.1,true)
-  gate(0,90,1.26,true)
+  for(const [x,z,s] of valleyGates)gate(x,z,s,true)
 }
 function valley(){
   outerRoads()
@@ -146,10 +146,10 @@ function valley(){
   }
   sacredTree()
   arcade(76,-104,true)
-  arcade(-98,-16)
+  arcade(-89,-16)
   for(let j=0;j<3;j++)building(-112,-6-j*14,j===1?2:1)
   for(const x of [104,112]){
-    fox(x-1.7,-5,-1)
+    fox(x-1.3,-5,-1)
     fox(x+1.7,-5,1)
   }
   building(108,-13,1)
@@ -168,16 +168,19 @@ function valley(){
     tuft(x,z,.34+rand()*.52)
   }
 }
+// These gates go up after the forest is scattered. Claim their pillars first.
+const valleyGates=[[-100,47,1.3],[100,47,1.3],[-52,-77,1.18],[52,-77,1.18],[0,76,1.1],[0,90,1.26]]
+for(const [x,z,s] of valleyGates)for(const i of [-1,1])claim(x+i*2.14*s,z,.45*s)
 landscape()
 valley()
-for(const pool of pools)for(const [x,z] of pool)shrine(x,z)
+for(const pool of pools)for(const [x,z,,lampAxis] of pool)shrine(x,z,lampAxis)
 buildShelters()
 gardenDetails()
 const seals=pools.map(sealToken)
 function placeSeals(){
   sites=pools.map((pool,i)=>{
     const choices=pool.filter(site=>site!==sites[i])
-    const site=choices[Math.floor(Math.random()*choices.length)]
+    const site=pick(choices)
     seals[i].position.set(site[0],1.68,site[1])
     seals[i].visible=true
     return site

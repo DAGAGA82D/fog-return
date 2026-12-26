@@ -44,6 +44,19 @@ function mapState(){
   setText($('legend'),legend)
 }
 
+// Point at the door on the walkable side of the nearest cabinet.
+function cabinetGuide(){
+  let distance=Infinity,angle=0
+  for(const spot of shelters){
+    const x=spot.x+spot.nx*1.6-playerPos.x,z=spot.z+spot.nz*1.6-playerPos.z
+    const d=x*x+z*z
+    if(d>=distance)continue
+    distance=d;angle=yaw-Math.atan2(-x,-z)
+  }
+  const arrow='↑↗→↘↓↙←↖'[(Math.round(angle*4/PI)+8)%8]
+  return '木櫃　'+arrow+' '+Math.ceil(Math.sqrt(distance))+' 公尺'
+}
+
 function updateHud(near,item,threat,dt){
   if(noticeTime>0){
     noticeTime-=dt
@@ -51,23 +64,26 @@ function updateHud(near,item,threat,dt){
   }
   updateSurvivalHud()
   updatePack()
-  const hud='封印　'+sealCount+' / 3'+(sealCount===3?(storyStarted()?'\n山門下山　或　J 手記':'\n返回山門'):'')
-  setText($('hud'),hud)
+  const hud='封印　'+sealCount+' / 3'+(sealCount===3?'\n'+sealsDoneHint():'')
+  setText($('hud'),effects[BELL]>0&&!cover.spot?hud+'\n'+cabinetGuide():hud)
   if(cover.spot){
-    setText($('controls'),'F 離開　　 2 鎮魂鈴　　 P 暫停')
+    setText($('controls'),'F 離開木櫃　 空白鍵 屏息　 P 暫停')
     setText($('hint'),hiddenHint())
     return
   }
-  setText($('controls'),(locked?'':'拖曳或方向鍵環視　　 ')+'F 躲藏　 M 地圖　 J 手記　 P 暫停')
+  setText($('controls'),(locked?'':'移動滑鼠環視，點一下鎖定視角　　 ')+'F 躲進木櫃　 M 地圖　 J 手記　 P 暫停')
   let prompt=near?'[ E ]　取回封印':''
   if(!prompt&&item?.visible){
     const info=toolsInfo[item.userData.kind]
     prompt='[ E ]　拾取'+info.name+'　·　'+info.effect
   }
-  if(!cover.cooldown&&nearestShelter())prompt+=(prompt?'　　 ':'')+'[ F ]　躲進木櫃'
+  if(!cover.cooldown&&nearestShelter()){
+    const hide='[ F ]　躲進木櫃'
+    prompt+=(prompt?'　　 ':'')+hide
+  }
   const site=storyProximity()
   if(site)prompt+=(prompt?'　　':'')+'[ Q ]　'+(site.key==='gate'?'選擇下山':'調查'+site.object)
-  setText($('hint'),prompt&&threat&&effects[BELL]<=0?threat+'\n'+prompt:prompt||threat)
+  setText($('hint'),prompt&&threat?threat+'\n'+prompt:prompt||threat)
   if(!$('map').hidden)mapState()
 }
 
